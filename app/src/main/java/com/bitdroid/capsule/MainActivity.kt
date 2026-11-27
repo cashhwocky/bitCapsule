@@ -146,8 +146,8 @@ private fun Home() {
 
             Card {
                 Text("Size & position", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
-                Stepper("Width", look.w, 50, 160, 5, "%", 100) { Prefs.setLook(ctx, look.copy(w = it)) }
-                Stepper("Height", look.h, 80, 140, 5, "%", 100) { Prefs.setLook(ctx, look.copy(h = it)) }
+                Stepper("Width", look.w, 50, 160, 5, "%", 75) { Prefs.setLook(ctx, look.copy(w = it)) }
+                Stepper("Height", look.h, 80, 140, 5, "%", 105) { Prefs.setLook(ctx, look.copy(h = it)) }
                 Stepper("Horizontal offset", look.x, -400, 400, 5, "dp10", 0) { Prefs.setLook(ctx, look.copy(x = it)) }
                 Stepper("Vertical offset", look.y, -300, 300, 5, "dp10", 0) { Prefs.setLook(ctx, look.copy(y = it)) }
                 Toggle("App-color outline", look.outline) { Prefs.setLook(ctx, look.copy(outline = it)) }

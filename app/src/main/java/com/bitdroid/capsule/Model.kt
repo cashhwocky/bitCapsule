@@ -50,7 +50,7 @@ object Prefs {
     private const val FILE = "capsule"
 
     data class Look(
-        val w: Int = 100, val h: Int = 100,   // %
+        val w: Int = 75, val h: Int = 105,   // %
         val x: Int = 0, val y: Int = 0,       // tenths of a dp
         val autoFlip: Boolean = true,
         val outline: Boolean = true,
@@ -63,7 +63,7 @@ object Prefs {
     fun load(ctx: Context) {
         val p = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         look.value = Look(
-            p.getInt("w", 100), p.getInt("h", 100), p.getInt("x", 0), p.getInt("y", 0),
+            p.getInt("w", 75), p.getInt("h", 105), p.getInt("x", 0), p.getInt("y", 0),
             p.getBoolean("autoFlip", true), p.getBoolean("outline", true), p.getBoolean("hideLand", true),
         )
         shows.value = Kind.entries.associateWith { p.getBoolean("show_" + it.name, true) }
@@ -80,5 +80,31 @@ object Prefs {
     fun setShow(ctx: Context, k: Kind, on: Boolean) {
         shows.value = shows.value + (k to on)
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean("show_" + k.name, on).apply()
+    }
+}
+
+/**
+ * Where everything goes, in dp, worked out once from the camera cutout and your size settings.
+ * The capsule's window is always exactly [winW] x [winH], so it never resizes or moves while
+ * things animate (that's what made it jump around).
+ */
+data class Geo(val camDp: Float, val h: Float, val top: Float, val gap: Float, val sideMax: Float,
+               val winW: Float, val winH: Float, val camX: Float) {
+    companion object {
+        const val SIDE_MAX = 58f      // widest side of the capsule at 100% width
+        const val BRACKET = 10f
+
+        fun of(cut: android.graphics.Rect?, density: Float, screenW: Int, look: Prefs.Look): Geo {
+            val camDp = (cut?.let { minOf(it.width(), it.height()) }?.div(density)) ?: 26f
+            val camCenterY = cut?.exactCenterY()?.div(density) ?: (12f + camDp / 2)
+            val h = (camDp + 6f).coerceIn(28f, 36f) * look.h / 100f
+            val top = (camCenterY - h / 2).coerceAtLeast(0f)
+            val gap = camDp + 4f
+            val sideMax = SIDE_MAX * look.w / 100f
+            val winW = sideMax * 2 + gap + BRACKET * 2 + 6f + 4f
+            val winH = top + h + 4f
+            val camX = cut?.exactCenterX()?.div(density) ?: (screenW / density / 2f)
+            return Geo(camDp, h, top, gap, sideMax, winW, winH, camX)
+        }
     }
 }

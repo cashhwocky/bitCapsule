@@ -26,6 +26,8 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import kotlinx.coroutines.launch
 import androidx.lifecycle.lifecycleScope
 
@@ -70,71 +72,114 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
             ?.firstOrNull { it.top <= 0 || it.top < 40 }
     }
 
-    private fun addOverlay() {
-        if (view != null) return
+    private fun geo(): Geo {
         val wm = getSystemService(WindowManager::class.java)
-        val v = ComposeView(this).apply {
-            setViewTreeLifecycleOwner(this@CapsuleService)
-            setViewTreeSavedStateRegistryOwner(this@CapsuleService)
-            setContent { CapsuleOverlay(cutout = cutout()) }
-            // a tap anywhere else closes the open card
-            setOnTouchListener { _, e ->
-                if (e.actionMasked == android.view.MotionEvent.ACTION_OUTSIDE) expanded.value = false
-                false
-            }
-        }
-        val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            // centered by the system: when the capsule grows or shrinks it stays put, no jumping
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-            fitInsetsTypes = 0
-            title = "TheCapsuleIsland"
-        }
-        runCatching { wm.addView(v, lp) }.onSuccess { view = v }
-        place()
-        // re-place when the offsets change; open the window up while the music card is out
-        lifecycleScope.launch { Prefs.look.collect { place() } }
-        lifecycleScope.launch {
-            // closing: let the card's shrink animation finish before the window shrinks
-            expanded.collect { if (!it) kotlinx.coroutines.delay(220); place() }
-        }
+        return Geo.of(cutout(), resources.displayMetrics.density, wm.currentWindowMetrics.bounds.width(), Prefs.look.value)
+    }
+
+    private fun baseParams() = WindowManager.LayoutParams(
+        WindowManager.LayoutParams.WRAP_CONTENT,
+        WindowManager.LayoutParams.WRAP_CONTENT,
+        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+        PixelFormat.TRANSLUCENT,
+    ).apply {
+        gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        fitInsetsTypes = 0
     }
 
     /**
-     * Keeps the window on the camera, plus your offsets. Collapsed it's exactly the capsule's size
-     * (so the status bar around it still works); with the music card out it's full width and tall
-     * enough for the card, set *before* the card animates so nothing gets cut off.
+     * The capsule's window: a fixed box around the camera, the size of the widest capsule your
+     * settings allow. It only changes size when you change the settings, never while animating,
+     * so the capsule can't jump or get clipped. With nothing showing it lets every touch through.
      */
+    private fun addOverlay() {
+        if (view != null) return
+        val wm = getSystemService(WindowManager::class.java)
+        geoState.value = geo()
+        val v = ComposeView(this).apply {
+            setViewTreeLifecycleOwner(this@CapsuleService)
+            setViewTreeSavedStateRegistryOwner(this@CapsuleService)
+            setContent {
+                val g by geoState.collectAsState()
+                CapsuleOverlay(g)
+            }
+        }
+        val lp = baseParams().apply { title = "TheCapsuleIsland" }
+        runCatching { wm.addView(v, lp) }.onSuccess { view = v }
+        place()
+        lifecycleScope.launch { Prefs.look.collect { geoState.value = geo(); place() } }
+        lifecycleScope.launch { shown.collect { place() } }
+        lifecycleScope.launch { cardKey.collect { if (it != null) openCard() else closeCard() } }
+    }
+
     fun place() {
         val v = view ?: return
         main.post {
             val wm = getSystemService(WindowManager::class.java)
             val lp = v.layoutParams as? WindowManager.LayoutParams ?: return@post
-            val screen = wm.currentWindowMetrics.bounds
-            val cam = cutout()
+            val g = geoState.value
             val d = resources.displayMetrics.density
             val look = Prefs.look.value
-            val open = expanded.value
-            val camX = cam?.exactCenterX() ?: (screen.width() / 2f)
-            val nx = if (open) 0 else (camX - screen.width() / 2f + look.x / 10f * d).toInt()
+            val screenWdp = wm.currentWindowMetrics.bounds.width() / d
+            val nx = ((g.camX - screenWdp / 2f + look.x / 10f) * d).toInt()
             val ny = (look.y / 10f * d).toInt()
-            val nw = if (open) WindowManager.LayoutParams.MATCH_PARENT else WindowManager.LayoutParams.WRAP_CONTENT
-            val nh = if (open) (330 * d).toInt() else WindowManager.LayoutParams.WRAP_CONTENT
-            if (lp.x != nx || lp.y != ny || lp.width != nw || lp.height != nh) {
-                lp.x = nx; lp.y = ny; lp.width = nw; lp.height = nh
+            val nw = (g.winW * d).toInt()
+            val nh = (g.winH * d).toInt()
+            val passThrough = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            val nf = if (shown.value) lp.flags and passThrough.inv() else lp.flags or passThrough
+            if (lp.x != nx || lp.y != ny || lp.width != nw || lp.height != nh || lp.flags != nf) {
+                lp.x = nx; lp.y = ny; lp.width = nw; lp.height = nh; lp.flags = nf
                 runCatching { wm.updateViewLayout(v, lp) }
             }
         }
+    }
+
+    // the music card: its own window under the capsule, added when it opens, removed after it closes
+    private var card: ComposeView? = null
+    private val cardState = androidx.compose.animation.core.MutableTransitionState(false)
+
+    private fun openCard() {
+        main.removeCallbacks(removeCard)
+        cardState.targetState = true
+        if (card != null) return
+        val wm = getSystemService(WindowManager::class.java)
+        val g = geoState.value
+        val d = resources.displayMetrics.density
+        val look = Prefs.look.value
+        val c = ComposeView(this).apply {
+            setViewTreeLifecycleOwner(this@CapsuleService)
+            setViewTreeSavedStateRegistryOwner(this@CapsuleService)
+            setContent { CardOverlay(cardState) }
+            // a tap anywhere outside the card closes it
+            setOnTouchListener { _, e ->
+                if (e.actionMasked == android.view.MotionEvent.ACTION_OUTSIDE) cardKey.value = null
+                false
+            }
+        }
+        val lp = baseParams().apply {
+            title = "TheCapsuleIslandCard"
+            flags = flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+            val screenWdp = wm.currentWindowMetrics.bounds.width() / d
+            x = ((g.camX - screenWdp / 2f + look.x / 10f) * d).toInt()
+            y = ((g.top + g.h + look.y / 10f) * d).toInt()
+        }
+        runCatching { wm.addView(c, lp) }.onSuccess { card = c }
+    }
+
+    private fun closeCard() {
+        cardState.targetState = false
+        main.removeCallbacks(removeCard)
+        main.postDelayed(removeCard, 250)
+    }
+
+    private val removeCard = Runnable {
+        card?.let { runCatching { getSystemService(WindowManager::class.java).removeView(it) } }
+        card = null
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -181,6 +226,7 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
     override fun onDestroy() {
         running.value = false
         runCatching { unregisterReceiver(power) }
+        removeCard.run()
         view?.let { runCatching { getSystemService(WindowManager::class.java).removeView(it) } }
         view = null
         registry.currentState = Lifecycle.State.DESTROYED
@@ -191,6 +237,10 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
         val running = MutableStateFlow(false)
         val shadeOpen = MutableStateFlow(false)
         val landscape = MutableStateFlow(false)
-        val expanded = MutableStateFlow(false)
+        /** key of the item whose card is open, or null */
+        val cardKey = MutableStateFlow<String?>(null)
+        /** anything visible in the capsule (if not, its window lets touches through) */
+        val shown = MutableStateFlow(false)
+        val geoState = MutableStateFlow(Geo(26f, 32f, 0f, 30f, 58f, 160f, 40f, 0f))
     }
 }

@@ -96,59 +96,66 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
-/** The whole overlay: the capsule, and the card that drops out of it when you tap music. */
+/** The capsule's own window (fixed size, centered on the camera). */
 @Composable
-fun CapsuleOverlay(cutout: Rect?) {
+fun CapsuleOverlay(geo: Geo) {
     val items by CapsuleState.items.collectAsState(emptyList())
     val look by Prefs.look.collectAsState()
     val shade by CapsuleService.shadeOpen.collectAsState()
     val land by CapsuleService.landscape.collectAsState()
     val hidden = shade || (land && look.hideInLandscape)
-    val density = LocalDensity.current
+    SideEffectShown(items.isNotEmpty() && !hidden)
 
-    // camera size and spot, from the display cutout (a 26dp hole near the top if there's none)
-    val camDp = with(density) { (cutout?.let { minOf(it.width(), it.height()) } ?: 26.dp.roundToPx()).toDp() }
-    val camCenterY = with(density) { (cutout?.exactCenterY() ?: (12.dp.toPx() + camDp.toPx() / 2)).toDp() }
-    val h = ((camDp.value + 6f).coerceIn(28f, 36f) * look.h / 100f).dp
-    val top = (camCenterY - h / 2).coerceAtLeast(0.dp)
-    val expanded by CapsuleService.expanded.collectAsState()
-
-    // with the music card out the window is full width: a tap on the empty part closes the card
-    Box(
-        if (expanded) Modifier.fillMaxSize().combinedClickable(
-            interactionSource = remember { MutableInteractionSource() }, indication = null,
-            onClick = { CapsuleService.expanded.value = false },
-        ) else Modifier,
-        contentAlignment = Alignment.TopCenter,
-    ) {
-    // full-width window while the card is out: shift by hand so the capsule doesn't move
-    val view = androidx.compose.ui.platform.LocalView.current
-    val shiftX = with(density) {
-        val screenW = view.resources.displayMetrics.widthPixels
-        ((cutout?.exactCenterX() ?: (screenW / 2f)) - screenW / 2f).toDp() + (look.x / 10f).dp
-    }
-    Column(
-        Modifier.padding(top = top).offset(x = if (expanded) shiftX else 0.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        AnimatedVisibility(
-            visible = items.isNotEmpty() && !hidden,
-            enter = fadeIn(tween(140)) + scaleIn(spring(dampingRatio = 0.6f, stiffness = 320f), initialScale = 0.4f),
-            exit = fadeOut(tween(160)) + scaleOut(tween(200), targetScale = 0.4f),
-        ) {
-            Capsule(items, h, camDp, look)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.padding(top = geo.top.dp)) {
+            AnimatedVisibility(
+                visible = items.isNotEmpty() && !hidden,
+                enter = fadeIn(tween(140)) + scaleIn(spring(dampingRatio = 0.6f, stiffness = 320f), initialScale = 0.4f),
+                exit = fadeOut(tween(160)) + scaleOut(tween(200), targetScale = 0.4f),
+            ) {
+                Capsule(items, geo, look)
+            }
         }
     }
+}
+
+/** Tells the service whether anything's showing, so an empty window lets touches through. */
+@Composable
+private fun SideEffectShown(shown: Boolean) {
+    LaunchedEffect(shown) {
+        if (!shown) delay(220) // let the hide animation finish first
+        CapsuleService.shown.value = shown
+    }
+}
+
+/** The music card's own window, just under the capsule. */
+@Composable
+fun CardOverlay(state: androidx.compose.animation.core.MutableTransitionState<Boolean>) {
+    val items by CapsuleState.items.collectAsState(emptyList())
+    val key by CapsuleService.cardKey.collectAsState()
+    val e = items.firstOrNull { it.key == key } ?: items.firstOrNull { it.kind == Kind.MEDIA }
+    LaunchedEffect(e == null) { if (e == null) CapsuleService.cardKey.value = null }
+    val accent = e?.let { accentOf(it) } ?: Color(0xFF1A73E8)
+    AnimatedVisibility(
+        visibleState = state,
+        enter = fadeIn(tween(160)) + scaleIn(spring(dampingRatio = 0.7f, stiffness = 420f), initialScale = 0.6f,
+            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)),
+        exit = fadeOut(tween(120)) + scaleOut(tween(160), targetScale = 0.6f,
+            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)),
+    ) {
+        if (e != null) MediaCard(e, accent)
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Capsule(all: List<CapsuleItem>, h: Dp, camDp: Dp, look: Prefs.Look) {
+private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
+    val h = geo.h.dp
     if (all.isEmpty()) return
     val ctx = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    val expanded by CapsuleService.expanded.collectAsState()
+    val cardKey by CapsuleService.cardKey.collectAsState()
+    val expanded = cardKey != null
 
     var idx by remember { mutableIntStateOf(0) }
     var dir by remember { mutableIntStateOf(1) }
@@ -158,7 +165,7 @@ private fun Capsule(all: List<CapsuleItem>, h: Dp, camDp: Dp, look: Prefs.Look) 
         if (n < 2) return
         dir = by
         idx = (idx + by).mod(n)
-        CapsuleService.expanded.value = false
+        CapsuleService.cardKey.value = null
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
     // the newest/most important one comes to the front when it shows up
@@ -168,8 +175,8 @@ private fun Capsule(all: List<CapsuleItem>, h: Dp, camDp: Dp, look: Prefs.Look) 
     }
 
     val accent by animateColorAsState(accentOf(e), tween(380), label = "accent")
-    val gap = camDp + 4.dp
-    val side = ((wantedSide(e).value * look.w / 100f).dp)
+    val gap = geo.gap.dp
+    val side = minOf(wantedSide(e).value * look.w / 100f, geo.sideMax).dp
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -192,7 +199,7 @@ private fun Capsule(all: List<CapsuleItem>, h: Dp, camDp: Dp, look: Prefs.Look) 
                         indication = null,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            if (e.kind == Kind.MEDIA) CapsuleService.expanded.value = !expanded
+                            if (e.kind == Kind.MEDIA) CapsuleService.cardKey.value = if (expanded) null else e.key
                             else open(ctx, e)
                         },
                         onLongClick = {
@@ -226,19 +233,9 @@ private fun Capsule(all: List<CapsuleItem>, h: Dp, camDp: Dp, look: Prefs.Look) 
             Bracket(n > 1, left = false, h = h) { step(1) }
         }
 
-        AnimatedVisibility(
-            visible = expanded && e.kind == Kind.MEDIA,
-            enter = fadeIn(tween(160)) + scaleIn(spring(dampingRatio = 0.7f, stiffness = 420f), initialScale = 0.6f,
-                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)),
-            exit = fadeOut(tween(120)) + scaleOut(tween(160), targetScale = 0.6f,
-                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)),
-        ) {
-            MediaCard(e, accent)
-        }
     }
 }
 
-// compact, so the clock and status icons on either side stay visible
 private fun wantedSide(e: CapsuleItem): Dp = when (e.kind) {
     Kind.MEDIA, Kind.NAV, Kind.OTHER -> 58.dp
     Kind.CALL, Kind.TIMER, Kind.STOPWATCH, Kind.RECORDING -> 50.dp
@@ -383,7 +380,7 @@ private fun MediaCard(e: CapsuleItem, accent: Color) {
     val ctx = LocalContext.current
     Column(
         Modifier
-            .padding(top = 8.dp)
+            .padding(top = 6.dp)
             .width(330.dp)
             .clip(RoundedCornerShape(36.dp))
             .background(Color.Black)
@@ -414,7 +411,7 @@ private fun MediaCard(e: CapsuleItem, accent: Color) {
         Text(
             "Open ${e.appName}", color = accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp)
-                .combinedClickable(onClick = { CapsuleService.expanded.value = false; open(ctx, e) }),
+                .combinedClickable(onClick = { CapsuleService.cardKey.value = null; open(ctx, e) }),
         )
     }
 }
@@ -430,7 +427,7 @@ private fun CardButton(icon: ImageVector, size: Dp, bg: Color, onClick: () -> Un
 
 /** The capsule's color: the app icon's strongest color, the song's art, or a fixed color per kind. */
 @Composable
-private fun accentOf(e: CapsuleItem): Color {
+internal fun accentOf(e: CapsuleItem): Color {
     val fromIcon = remember(e.icon) { e.icon?.let { strongest(it) } }
     return when (e.kind) {
         Kind.CALL, Kind.CHARGING -> Color(0xFF34A853)
