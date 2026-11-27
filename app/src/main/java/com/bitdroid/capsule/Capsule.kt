@@ -34,6 +34,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -96,7 +98,7 @@ import kotlinx.coroutines.delay
 
 /** The whole overlay: the capsule, and the card that drops out of it when you tap music. */
 @Composable
-fun CapsuleOverlay(cutout: Rect?, onSize: () -> Unit) {
+fun CapsuleOverlay(cutout: Rect?) {
     val items by CapsuleState.items.collectAsState(emptyList())
     val look by Prefs.look.collectAsState()
     val shade by CapsuleService.shadeOpen.collectAsState()
@@ -107,11 +109,26 @@ fun CapsuleOverlay(cutout: Rect?, onSize: () -> Unit) {
     // camera size and spot, from the display cutout (a 26dp hole near the top if there's none)
     val camDp = with(density) { (cutout?.let { minOf(it.width(), it.height()) } ?: 26.dp.roundToPx()).toDp() }
     val camCenterY = with(density) { (cutout?.exactCenterY() ?: (12.dp.toPx() + camDp.toPx() / 2)).toDp() }
-    val h = ((camDp.value + 10f).coerceIn(34f, 42f) * look.h / 100f).dp
+    val h = ((camDp.value + 6f).coerceIn(28f, 36f) * look.h / 100f).dp
     val top = (camCenterY - h / 2).coerceAtLeast(0.dp)
+    val expanded by CapsuleService.expanded.collectAsState()
 
+    // with the music card out the window is full width: a tap on the empty part closes the card
+    Box(
+        if (expanded) Modifier.fillMaxSize().combinedClickable(
+            interactionSource = remember { MutableInteractionSource() }, indication = null,
+            onClick = { CapsuleService.expanded.value = false },
+        ) else Modifier,
+        contentAlignment = Alignment.TopCenter,
+    ) {
+    // full-width window while the card is out: shift by hand so the capsule doesn't move
+    val view = androidx.compose.ui.platform.LocalView.current
+    val shiftX = with(density) {
+        val screenW = view.resources.displayMetrics.widthPixels
+        ((cutout?.exactCenterX() ?: (screenW / 2f)) - screenW / 2f).toDp() + (look.x / 10f).dp
+    }
     Column(
-        Modifier.onSizeChanged { onSize() }.padding(top = top),
+        Modifier.padding(top = top).offset(x = if (expanded) shiftX else 0.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         AnimatedVisibility(
@@ -121,6 +138,7 @@ fun CapsuleOverlay(cutout: Rect?, onSize: () -> Unit) {
         ) {
             Capsule(items, h, camDp, look)
         }
+    }
     }
 }
 
@@ -150,7 +168,7 @@ private fun Capsule(all: List<CapsuleItem>, h: Dp, camDp: Dp, look: Prefs.Look) 
     }
 
     val accent by animateColorAsState(accentOf(e), tween(380), label = "accent")
-    val gap = camDp + 10.dp
+    val gap = camDp + 4.dp
     val side = ((wantedSide(e).value * look.w / 100f).dp)
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -199,7 +217,7 @@ private fun Capsule(all: List<CapsuleItem>, h: Dp, camDp: Dp, look: Prefs.Look) 
                             Tile(ev, h - 6.dp, accentOf(ev))
                         }
                         Spacer(Modifier.width(gap))
-                        Box(Modifier.width(side).padding(end = 10.dp), contentAlignment = Alignment.CenterEnd) {
+                        Box(Modifier.width(side).padding(end = 8.dp), contentAlignment = Alignment.CenterEnd) {
                             RightSide(ev, accentOf(ev))
                         }
                     }
@@ -210,20 +228,21 @@ private fun Capsule(all: List<CapsuleItem>, h: Dp, camDp: Dp, look: Prefs.Look) 
 
         AnimatedVisibility(
             visible = expanded && e.kind == Kind.MEDIA,
-            enter = fadeIn(tween(180)) + expandVertically(spring(dampingRatio = 0.75f, stiffness = 380f)),
-            exit = fadeOut(tween(140)) + shrinkVertically(tween(200)),
+            enter = fadeIn(tween(160)) + scaleIn(spring(dampingRatio = 0.7f, stiffness = 420f), initialScale = 0.6f,
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)),
+            exit = fadeOut(tween(120)) + scaleOut(tween(160), targetScale = 0.6f,
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)),
         ) {
             MediaCard(e, accent)
         }
     }
 }
 
+// compact, so the clock and status icons on either side stay visible
 private fun wantedSide(e: CapsuleItem): Dp = when (e.kind) {
-    Kind.MEDIA -> 92.dp
-    Kind.NAV -> 96.dp
-    Kind.CALL, Kind.TIMER, Kind.STOPWATCH, Kind.RECORDING -> 78.dp
-    Kind.PROGRESS, Kind.CHARGING -> 66.dp
-    else -> 88.dp
+    Kind.MEDIA, Kind.NAV, Kind.OTHER -> 58.dp
+    Kind.CALL, Kind.TIMER, Kind.STOPWATCH, Kind.RECORDING -> 50.dp
+    else -> 44.dp
 }
 
 private fun open(ctx: android.content.Context, e: CapsuleItem) {
@@ -279,7 +298,7 @@ private fun rememberBitmap(b: Bitmap?): ImageBitmap? = remember(b) { b?.asImageB
 
 @Composable
 private fun Tile(e: CapsuleItem, size: Dp, accent: Color) {
-    val box = Modifier.height(size).width(size * 1.45f).clip(RoundedCornerShape(50))
+    val box = Modifier.height(size).width(size * 1.25f).clip(RoundedCornerShape(50))
     val img = rememberBitmap(e.icon)
     when (e.kind) {
         Kind.MEDIA ->
@@ -304,7 +323,7 @@ private fun Tile(e: CapsuleItem, size: Dp, accent: Color) {
 }
 
 @Composable
-private fun TileGlyph(icon: ImageVector) = Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
+private fun TileGlyph(icon: ImageVector) = Icon(icon, null, tint = Color.White, modifier = Modifier.size(16.dp))
 
 @Composable
 private fun RightSide(e: CapsuleItem, accent: Color) {
@@ -337,13 +356,13 @@ private fun fmtClock(ms: Long): String {
 
 @Composable
 private fun Label(text: String, color: Color) =
-    Text(text, color = color, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    Text(text, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
 
 /** Name or song, fading out at the right edge (no "…"). */
 @Composable
 private fun FadingText(text: String) {
     Text(
-        text, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+        text, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
         maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
         modifier = Modifier
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
@@ -365,7 +384,7 @@ private fun MediaCard(e: CapsuleItem, accent: Color) {
     Column(
         Modifier
             .padding(top = 8.dp)
-            .width(340.dp)
+            .width(330.dp)
             .clip(RoundedCornerShape(36.dp))
             .background(Color.Black)
             .border(2.dp, accent, RoundedCornerShape(36.dp))

@@ -26,6 +26,8 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 
 /**
  * Puts The Capsule Island over the camera hole. It's an accessibility overlay, so it sits above
@@ -74,7 +76,7 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
         val v = ComposeView(this).apply {
             setViewTreeLifecycleOwner(this@CapsuleService)
             setViewTreeSavedStateRegistryOwner(this@CapsuleService)
-            setContent { CapsuleOverlay(cutout = cutout(), onSize = { place() }) }
+            setContent { CapsuleOverlay(cutout = cutout()) }
             // a tap anywhere else closes the open card
             setOnTouchListener { _, e ->
                 if (e.actionMasked == android.view.MotionEvent.ACTION_OUTSIDE) expanded.value = false
@@ -92,16 +94,27 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            gravity = Gravity.TOP or Gravity.START
+            // centered by the system: when the capsule grows or shrinks it stays put, no jumping
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             fitInsetsTypes = 0
             title = "TheCapsuleIsland"
         }
         runCatching { wm.addView(v, lp) }.onSuccess { view = v }
         place()
+        // re-place when the offsets change; open the window up while the music card is out
+        lifecycleScope.launch { Prefs.look.collect { place() } }
+        lifecycleScope.launch {
+            // closing: let the card's shrink animation finish before the window shrinks
+            expanded.collect { if (!it) kotlinx.coroutines.delay(220); place() }
+        }
     }
 
-    /** Keeps the window's middle on the camera, plus your offsets. */
+    /**
+     * Keeps the window on the camera, plus your offsets. Collapsed it's exactly the capsule's size
+     * (so the status bar around it still works); with the music card out it's full width and tall
+     * enough for the card, set *before* the card animates so nothing gets cut off.
+     */
     fun place() {
         val v = view ?: return
         main.post {
@@ -111,13 +124,14 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
             val cam = cutout()
             val d = resources.displayMetrics.density
             val look = Prefs.look.value
-            val cx = cam?.exactCenterX() ?: (screen.width() / 2f)
-            val w = v.width.coerceAtLeast(1)
-            val nx = (cx - w / 2f + look.x / 10f * d).toInt()
-            // the window's top is the capsule's top; Compose centers the capsule on the camera inside it
+            val open = expanded.value
+            val camX = cam?.exactCenterX() ?: (screen.width() / 2f)
+            val nx = if (open) 0 else (camX - screen.width() / 2f + look.x / 10f * d).toInt()
             val ny = (look.y / 10f * d).toInt()
-            if (lp.x != nx || lp.y != ny) {
-                lp.x = nx; lp.y = ny
+            val nw = if (open) WindowManager.LayoutParams.MATCH_PARENT else WindowManager.LayoutParams.WRAP_CONTENT
+            val nh = if (open) (330 * d).toInt() else WindowManager.LayoutParams.WRAP_CONTENT
+            if (lp.x != nx || lp.y != ny || lp.width != nw || lp.height != nh) {
+                lp.x = nx; lp.y = ny; lp.width = nw; lp.height = nh
                 runCatching { wm.updateViewLayout(v, lp) }
             }
         }
