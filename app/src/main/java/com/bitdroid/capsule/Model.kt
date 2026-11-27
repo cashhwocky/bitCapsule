@@ -60,7 +60,7 @@ object Prefs {
         val w: Int = 75, val h: Int = 105,   // %
         val x: Int = 0, val y: Int = 0,       // tenths of a dp
         val autoFlip: Boolean = true,
-        val outline: Boolean = true,
+        val outline: Boolean = false,
         val hideInLandscape: Boolean = true,
     )
 
@@ -71,7 +71,7 @@ object Prefs {
         val p = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         look.value = Look(
             p.getInt("w", 75), p.getInt("h", 105), p.getInt("x", 0), p.getInt("y", 0),
-            p.getBoolean("autoFlip", true), p.getBoolean("outline", true), p.getBoolean("hideLand", true),
+            p.getBoolean("autoFlip", true), p.getBoolean("outline2", false), p.getBoolean("hideLand", true),
         )
         shows.value = Kind.entries.associateWith { p.getBoolean("show_" + it.name, true) }
     }
@@ -80,7 +80,7 @@ object Prefs {
         look.value = l
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putInt("w", l.w).putInt("h", l.h).putInt("x", l.x).putInt("y", l.y)
-            .putBoolean("autoFlip", l.autoFlip).putBoolean("outline", l.outline)
+            .putBoolean("autoFlip", l.autoFlip).putBoolean("outline2", l.outline)
             .putBoolean("hideLand", l.hideInLandscape).apply()
     }
 
