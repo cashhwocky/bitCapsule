@@ -10,6 +10,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -73,6 +74,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -192,7 +195,6 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
     }
 
     val accent by animateColorAsState(accentOf(e), tween(380), label = "accent")
-    val scheme = MaterialTheme.colorScheme
     val gap = geo.gap.dp
     val side = minOf(wantedSide(e).value * look.w / 100f, geo.sideMax).dp
 
@@ -202,9 +204,11 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
             Box(
                 Modifier
                     .height(h)
+                    .then(if (look.outline) Modifier.shadow(10.dp, RoundedCornerShape(50),
+                        ambientColor = accent, spotColor = accent) else Modifier)
                     .clip(RoundedCornerShape(50))
-                    .background(scheme.surfaceContainerLowest)
-                    .then(if (look.outline) Modifier.border(2.dp, accent, RoundedCornerShape(50)) else Modifier)
+                    .background(Color.Black)
+                    .then(if (look.outline) Modifier.border(1.5.dp, accent.copy(alpha = 0.8f), RoundedCornerShape(50)) else Modifier)
                     .capsuleGestures(
                         onTap = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -233,12 +237,12 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
                     },
                     label = "capsule",
                 ) { ev ->
-                    Row(Modifier.padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.width(side), contentAlignment = Alignment.CenterStart) {
-                            Tile(ev, h - 6.dp, accentOf(ev))
+                            Tile(ev, h - 10.dp, accentOf(ev))
                         }
                         Spacer(Modifier.width(gap))
-                        Box(Modifier.width(side).padding(end = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                        Box(Modifier.width(side).padding(end = 6.dp), contentAlignment = Alignment.CenterEnd) {
                             RightSide(ev, accentOf(ev))
                         }
                     }
@@ -250,10 +254,12 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
     }
 }
 
+// compact, so the clock and status icons on either side stay visible
 private fun wantedSide(e: CapsuleItem): Dp = when (e.kind) {
-    Kind.MEDIA, Kind.NAV, Kind.OTHER -> 58.dp
-    Kind.CALL, Kind.TIMER, Kind.STOPWATCH, Kind.RECORDING -> 50.dp
-    else -> 44.dp
+    Kind.MEDIA -> 40.dp
+    Kind.NAV, Kind.OTHER -> 58.dp
+    Kind.CALL, Kind.TIMER, Kind.STOPWATCH, Kind.RECORDING -> 56.dp
+    else -> 46.dp
 }
 
 private fun open(ctx: android.content.Context, e: CapsuleItem) {
@@ -309,44 +315,56 @@ private fun rememberBitmap(b: Bitmap?): ImageBitmap? = remember(b) { b?.asImageB
 
 @Composable
 private fun Tile(e: CapsuleItem, size: Dp, accent: Color) {
-    val box = Modifier.height(size).width(size * 1.25f).clip(RoundedCornerShape(50))
+    val box = Modifier.size(size).clip(RoundedCornerShape(size * 0.34f))
     val img = rememberBitmap(e.icon)
     when (e.kind) {
-        Kind.MEDIA ->
-            if (img != null) Image(img, null, box, contentScale = ContentScale.Crop) else Box(box.background(accent))
-        Kind.OTHER, Kind.PROGRESS ->
-            Box(box.background(accent), contentAlignment = Alignment.Center) {
-                if (img != null) Image(img, null, Modifier.size(size * 0.86f).clip(RoundedCornerShape(30)),
-                    contentScale = ContentScale.Crop)
-            }
-        else -> Box(box.background(accent), contentAlignment = Alignment.Center) {
-            TileGlyph(when (e.kind) {
-                Kind.CALL -> Icons.Filled.Call
-                Kind.TIMER, Kind.STOPWATCH -> Icons.Filled.Timer
-                Kind.ALARM -> Icons.Filled.Alarm
-                Kind.NAV -> Icons.Filled.Navigation
-                Kind.RECORDING -> Icons.Filled.FiberManualRecord
-                Kind.CHARGING -> Icons.Filled.BatteryChargingFull
-                else -> Icons.Filled.Download
-            })
+        Kind.MEDIA, Kind.OTHER, Kind.PROGRESS ->
+            if (img != null) Image(img, null, box, contentScale = ContentScale.Crop)
+            else Box(box.background(accent.copy(alpha = 0.3f)))
+        else -> Box(box.background(accent.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
+            Icon(
+                when (e.kind) {
+                    Kind.CALL -> Icons.Filled.Call
+                    Kind.TIMER, Kind.STOPWATCH -> Icons.Filled.Timer
+                    Kind.ALARM -> Icons.Filled.Alarm
+                    Kind.NAV -> Icons.Filled.Navigation
+                    Kind.RECORDING -> Icons.Filled.FiberManualRecord
+                    Kind.CHARGING -> Icons.Filled.BatteryChargingFull
+                    else -> Icons.Filled.Download
+                },
+                null, tint = accent, modifier = Modifier.size(size * 0.55f),
+            )
+        }
+    }
+}
+
+/** Little bars that dance in the song's color while it plays. */
+@Composable
+private fun EqBars(playing: Boolean, color: Color, height: Dp) {
+    val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "eq")
+    Row(Modifier.height(height), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        listOf(430, 560, 370, 500).forEachIndexed { i, ms ->
+            val f by tr.animateFloat(0.3f, 1f, androidx.compose.animation.core.infiniteRepeatable(
+                tween(ms, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                androidx.compose.animation.core.RepeatMode.Reverse), label = "b$i")
+            Box(Modifier.width(3.5.dp).height(height * (if (playing) f else 0.3f))
+                .clip(RoundedCornerShape(50)).background(color))
         }
     }
 }
 
 @Composable
-private fun TileGlyph(icon: ImageVector) = Icon(icon, null, tint = Color.White, modifier = Modifier.size(16.dp))
-
-@Composable
 private fun RightSide(e: CapsuleItem, accent: Color) {
     when {
+        e.kind == Kind.MEDIA -> EqBars(e.playing, accent, 16.dp)
         e.chronoBase > 0 -> {
             val now = ticking()
             val ms = if (e.countDown) e.chronoBase - now else now - e.chronoBase
-            Label(fmtClock(ms), if (e.kind == Kind.CALL) Color(0xFF6DD58C) else Color.White)
+            Label(fmtClock(ms), accent)
         }
-        e.kind == Kind.PROGRESS && e.progress >= 0 -> Label("${e.progress}%", Color.White)
-        e.kind == Kind.CHARGING -> Label(e.title, Color(0xFF6DD58C))
-        e.kind == Kind.MEDIA -> FadingText(e.title)
+        e.kind == Kind.PROGRESS && e.progress >= 0 -> Label("${e.progress}%", accent)
+        e.kind == Kind.CHARGING -> Label(e.title, accent)
         e.kind == Kind.NAV -> FadingText(e.title)
         else -> FadingText(e.appName)
     }
@@ -367,13 +385,14 @@ private fun fmtClock(ms: Long): String {
 
 @Composable
 private fun Label(text: String, color: Color) =
-    Text(text, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    Text(text, color = color, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"))
 
 /** Name or song, fading out at the right edge (no "…"). */
 @Composable
 private fun FadingText(text: String) {
     Text(
-        text, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+        text, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
         maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
         modifier = Modifier
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
@@ -392,86 +411,98 @@ private fun FadingText(text: String) {
 private fun MediaCard(e: CapsuleItem, accent: Color) {
     val img = rememberBitmap(e.icon)
     val ctx = LocalContext.current
-    val cs = MaterialTheme.colorScheme
     val t = e.media?.transportControls
-    val shape = RoundedCornerShape(32.dp)
     Column(
         Modifier
             .padding(top = 8.dp)
             .width(340.dp)
-            .clip(shape)
-            .background(cs.surfaceContainerHigh)
-            // a soft wash of the song's color across the top, like the Material You media player
-            .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.30f), Color.Transparent)))
-            .padding(horizontal = 18.dp, vertical = 16.dp),
+            .clip(RoundedCornerShape(34.dp))
+            .background(Color.Black)
+            // the song's color glowing from behind the art
+            .background(Brush.radialGradient(
+                listOf(accent.copy(alpha = 0.42f), Color.Transparent),
+                center = androidx.compose.ui.geometry.Offset(90f, 40f), radius = 520f))
+            .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)).background(cs.secondaryContainer)) {
-                if (img != null) Image(img, null, Modifier.size(64.dp), contentScale = ContentScale.Crop)
+            Box(Modifier.size(62.dp).clip(RoundedCornerShape(18.dp)).background(accent.copy(alpha = 0.3f))) {
+                if (img != null) Image(img, null, Modifier.size(62.dp), contentScale = ContentScale.Crop)
             }
             Column(Modifier.padding(start = 14.dp).weight(1f)) {
-                Text(e.title, color = cs.onSurface, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                Text(e.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(e.text.ifBlank { e.appName }, color = cs.onSurfaceVariant, fontSize = 14.sp,
+                Text(e.text.ifBlank { e.appName }, color = Color.White.copy(alpha = 0.6f), fontSize = 15.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            // app chip: tap to open the app
             Box(
-                Modifier.clip(RoundedCornerShape(50)).background(cs.secondaryContainer)
-                    .combinedClickable(onClick = { CapsuleService.cardKey.value = null; open(ctx, e) })
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-            ) { Text("Open", color = cs.onSecondaryContainer, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                Modifier.align(Alignment.Top).size(32.dp).clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF1C1C22))
+                    .combinedClickable(onClick = { CapsuleService.cardKey.value = null; open(ctx, e) }),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.AutoMirrored.Filled.OpenInNew, "Open app", tint = Color.White, modifier = Modifier.size(16.dp)) }
         }
-        SongProgress(e, accent)
+        SongProgress(e)
         Row(
-            Modifier.fillMaxWidth().padding(top = 6.dp),
+            Modifier.fillMaxWidth().padding(top = 4.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CardButton(Icons.Filled.SkipPrevious, 52.dp, CircleShape, cs.secondaryContainer, cs.onSecondaryContainer) { t?.skipToPrevious() }
-            // play/pause morphs between a circle (paused) and a rounded square (playing)
-            val corner by androidx.compose.animation.core.animateDpAsState(
-                if (e.playing) 22.dp else 36.dp, spring(dampingRatio = 0.6f, stiffness = 400f), label = "playShape")
-            CardButton(if (e.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, 72.dp,
-                RoundedCornerShape(corner), cs.primary, cs.onPrimary) { togglePlay(e) }
-            CardButton(Icons.Filled.SkipNext, 52.dp, CircleShape, cs.secondaryContainer, cs.onSecondaryContainer) { t?.skipToNext() }
+            PlainButton(Icons.Filled.SkipPrevious) { t?.skipToPrevious() }
+            Box(
+                Modifier.size(62.dp).clip(CircleShape).background(Color.White)
+                    .combinedClickable(onClick = { togglePlay(e) }),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(if (e.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, null,
+                    tint = Color.Black, modifier = Modifier.size(32.dp))
+            }
+            PlainButton(Icons.Filled.SkipNext) { t?.skipToNext() }
         }
     }
 }
 
-/** Where the song is, as a thick rounded Material bar (updates twice a second). */
 @Composable
-private fun SongProgress(e: CapsuleItem, accent: Color) {
+private fun PlainButton(icon: ImageVector, onClick: () -> Unit) {
+    Box(
+        Modifier.size(52.dp).clip(CircleShape).combinedClickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(34.dp)) }
+}
+
+/** Thin white bar with a dot, and the times under it (updates twice a second). */
+@Composable
+private fun SongProgress(e: CapsuleItem) {
     val c = e.media ?: return
     val dur = c.metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION) ?: 0L
     if (dur <= 0) return
-    var frac by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var pos by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     LaunchedEffect(c, e.playing) {
         while (true) {
             val st = c.playbackState
             if (st != null) {
-                val pos = if (st.state == android.media.session.PlaybackState.STATE_PLAYING)
+                pos = if (st.state == android.media.session.PlaybackState.STATE_PLAYING)
                     st.position + ((android.os.SystemClock.elapsedRealtime() - st.lastPositionUpdateTime) * st.playbackSpeed).toLong()
                 else st.position
-                frac = (pos.toFloat() / dur).coerceIn(0f, 1f)
             }
             delay(500)
         }
     }
-    val cs = MaterialTheme.colorScheme
-    Box(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 6.dp).height(8.dp)
-        .clip(RoundedCornerShape(50)).background(cs.surfaceContainerHighest)) {
-        Box(Modifier.fillMaxWidth(frac).height(8.dp).clip(RoundedCornerShape(50)).background(cs.primary))
+    val frac = (pos.toFloat() / dur).coerceIn(0f, 1f)
+    Column(Modifier.padding(top = 18.dp)) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(14.dp)) {
+            val w = maxWidth
+            Box(Modifier.align(Alignment.CenterStart).fillMaxWidth().height(5.dp)
+                .clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.18f)))
+            Box(Modifier.align(Alignment.CenterStart).width(w * frac).height(5.dp)
+                .clip(RoundedCornerShape(50)).background(Color.White))
+            Box(Modifier.align(Alignment.CenterStart).offset(x = (w - 12.dp) * frac).size(12.dp)
+                .clip(CircleShape).background(Color.White))
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            Text(fmtClock(pos), color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text("-" + fmtClock(dur - pos), color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp)
+        }
     }
-}
-
-@Composable
-private fun CardButton(icon: ImageVector, size: Dp, shape: androidx.compose.ui.graphics.Shape, bg: Color, fg: Color, onClick: () -> Unit) {
-    Box(
-        Modifier.size(size).clip(shape).background(bg)
-            .combinedClickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, null, tint = fg, modifier = Modifier.size(size * 0.45f)) }
 }
 
 /**
