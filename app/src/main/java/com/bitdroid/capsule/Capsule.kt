@@ -103,7 +103,7 @@ import kotlinx.coroutines.delay
 
 /** Your wallpaper's Material You colors (dark, it sits on the status bar). */
 @Composable
-fun CapsuleTheme(content: @Composable () -> Unit) {
+private fun OverlayTheme(content: @Composable () -> Unit) {
     val ctx = LocalContext.current
     val scheme = remember(ctx) {
         if (android.os.Build.VERSION.SDK_INT >= 31) androidx.compose.material3.dynamicDarkColorScheme(ctx)
@@ -114,7 +114,7 @@ fun CapsuleTheme(content: @Composable () -> Unit) {
 
 /** The capsule's own window (fixed size, centered on the camera). */
 @Composable
-fun CapsuleOverlay(geo: Geo) = CapsuleTheme {
+fun CapsuleOverlay(geo: Geo) = OverlayTheme {
     val items by CapsuleState.items.collectAsState(emptyList())
     val look by Prefs.look.collectAsState()
     val shade by CapsuleService.shadeOpen.collectAsState()
@@ -146,7 +146,7 @@ private fun SideEffectShown(shown: Boolean) {
 
 /** The music card's own window, just under the capsule. */
 @Composable
-fun CardOverlay(state: androidx.compose.animation.core.MutableTransitionState<Boolean>) = CapsuleTheme {
+fun CardOverlay(state: androidx.compose.animation.core.MutableTransitionState<Boolean>) = OverlayTheme {
     val items by CapsuleState.items.collectAsState(emptyList())
     val key by CapsuleService.cardKey.collectAsState()
     val e = items.firstOrNull { it.key == key } ?: items.firstOrNull { it.kind == Kind.MEDIA }
@@ -488,14 +488,14 @@ private fun Modifier.capsuleGestures(onTap: () -> Unit, onLong: () -> Unit, onSw
                 var dx = 0f
                 var moved = false
                 val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-                    while (true) {
-                        val ev = awaitPointerEvent()
-                        val ch = ev.changes.first()
+                    var last: androidx.compose.ui.input.pointer.PointerInputChange? = null
+                    while (last == null) {
+                        val ch = awaitPointerEvent().changes.first()
                         dx += ch.positionChange().x
                         if (kotlin.math.abs(dx) > viewConfiguration.touchSlop) moved = true
-                        if (!ch.pressed) return@withTimeoutOrNull ch
+                        if (!ch.pressed) last = ch
                     }
-                    @Suppress("UNREACHABLE_CODE") null
+                    last
                 }
                 if (up != null) {
                     if (moved) { if (kotlin.math.abs(dx) > 40f) swipe.value(dx) } else tap.value()
