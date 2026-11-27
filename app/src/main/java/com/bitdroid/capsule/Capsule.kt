@@ -115,7 +115,7 @@ private fun OverlayTheme(content: @Composable () -> Unit) {
 /** The capsule's own window (fixed size, centered on the camera). */
 @Composable
 fun CapsuleOverlay(geo: Geo) = OverlayTheme {
-    val items by CapsuleState.items.collectAsState(emptyList())
+    val items by CapsuleState.items.collectAsState()
     val look by Prefs.look.collectAsState()
     val shade by CapsuleService.shadeOpen.collectAsState()
     val land by CapsuleService.landscape.collectAsState()
@@ -147,10 +147,11 @@ private fun SideEffectShown(shown: Boolean) {
 /** The music card's own window, just under the capsule. */
 @Composable
 fun CardOverlay(state: androidx.compose.animation.core.MutableTransitionState<Boolean>) = OverlayTheme {
-    val items by CapsuleState.items.collectAsState(emptyList())
+    val items by CapsuleState.items.collectAsState()
     val key by CapsuleService.cardKey.collectAsState()
     val e = items.firstOrNull { it.key == key } ?: items.firstOrNull { it.kind == Kind.MEDIA }
-    LaunchedEffect(e == null) { if (e == null) CapsuleService.cardKey.value = null }
+    // the song really went away (not just a blip while the list updates): close the card
+    LaunchedEffect(e == null) { if (e == null) { delay(600); CapsuleService.cardKey.value = null } }
     val accent = e?.let { accentOf(it) } ?: Color(0xFF1A73E8)
     AnimatedVisibility(
         visibleState = state,

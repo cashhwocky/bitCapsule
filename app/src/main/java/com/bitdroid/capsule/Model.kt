@@ -6,6 +6,11 @@ import android.graphics.Bitmap
 import android.media.session.MediaController
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 
 enum class Kind { MEDIA, CALL, TIMER, STOPWATCH, ALARM, NAV, PROGRESS, RECORDING, CHARGING, OTHER }
@@ -42,7 +47,9 @@ object CapsuleState {
         (d + listOfNotNull(c) + n.filter { (it.pkg != fg || it.kind == Kind.CALL) && shows[it.kind] != false })
             .distinctBy { it.key }
             .sortedByDescending { it.priority }
-    }
+    }.stateIn(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), SharingStarted.Eagerly, emptyList())
+    // ^ a StateFlow, so a window that opens later sees what's showing *right away*
+    //   (it used to start from an empty list, which closed the music card on the first tap)
 }
 
 /** The settings page's choices, live. */
