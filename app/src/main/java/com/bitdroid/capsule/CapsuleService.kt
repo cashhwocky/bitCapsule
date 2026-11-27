@@ -157,7 +157,10 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
             setContent { CardOverlay(cardState) }
             // a tap anywhere outside the card closes it
             setOnTouchListener { _, e ->
-                if (e.actionMasked == android.view.MotionEvent.ACTION_OUTSIDE) cardKey.value = null
+                if (e.actionMasked == android.view.MotionEvent.ACTION_OUTSIDE && cardKey.value != null) {
+                    cardClosedAt = System.currentTimeMillis()
+                    cardKey.value = null
+                }
                 false
             }
         }
@@ -241,6 +244,7 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
         val cardKey = MutableStateFlow<String?>(null)
         /** anything visible in the capsule (if not, its window lets touches through) */
         val shown = MutableStateFlow(false)
+        @Volatile var cardClosedAt = 0L
         val geoState = MutableStateFlow(Geo(26f, 32f, 0f, 30f, 58f, 160f, 40f, 0f))
     }
 }

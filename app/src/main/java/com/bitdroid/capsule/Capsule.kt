@@ -57,6 +57,11 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.composed
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -96,9 +101,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
+/** Your wallpaper's Material You colors (dark, it sits on the status bar). */
+@Composable
+fun CapsuleTheme(content: @Composable () -> Unit) {
+    val ctx = LocalContext.current
+    val scheme = remember(ctx) {
+        if (android.os.Build.VERSION.SDK_INT >= 31) androidx.compose.material3.dynamicDarkColorScheme(ctx)
+        else androidx.compose.material3.darkColorScheme()
+    }
+    MaterialTheme(colorScheme = scheme, content = content)
+}
+
 /** The capsule's own window (fixed size, centered on the camera). */
 @Composable
-fun CapsuleOverlay(geo: Geo) {
+fun CapsuleOverlay(geo: Geo) = CapsuleTheme {
     val items by CapsuleState.items.collectAsState(emptyList())
     val look by Prefs.look.collectAsState()
     val shade by CapsuleService.shadeOpen.collectAsState()
@@ -130,7 +146,7 @@ private fun SideEffectShown(shown: Boolean) {
 
 /** The music card's own window, just under the capsule. */
 @Composable
-fun CardOverlay(state: androidx.compose.animation.core.MutableTransitionState<Boolean>) {
+fun CardOverlay(state: androidx.compose.animation.core.MutableTransitionState<Boolean>) = CapsuleTheme {
     val items by CapsuleState.items.collectAsState(emptyList())
     val key by CapsuleService.cardKey.collectAsState()
     val e = items.firstOrNull { it.key == key } ?: items.firstOrNull { it.kind == Kind.MEDIA }
@@ -175,6 +191,7 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
     }
 
     val accent by animateColorAsState(accentOf(e), tween(380), label = "accent")
+    val scheme = MaterialTheme.colorScheme
     val gap = geo.gap.dp
     val side = minOf(wantedSide(e).value * look.w / 100f, geo.sideMax).dp
 
@@ -185,27 +202,23 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
                 Modifier
                     .height(h)
                     .clip(RoundedCornerShape(50))
-                    .background(Color.Black)
+                    .background(scheme.surfaceContainerLowest)
                     .then(if (look.outline) Modifier.border(2.dp, accent, RoundedCornerShape(50)) else Modifier)
-                    .pointerInput(n) {
-                        var total = 0f
-                        detectHorizontalDragGestures(
-                            onDragStart = { total = 0f },
-                            onDragEnd = { if (total < -40f) step(1) else if (total > 40f) step(-1) },
-                        ) { ch, dx -> ch.consume(); total += dx }
-                    }
-                    .combinedClickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {
+                    .capsuleGestures(
+                        onTap = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            if (e.kind == Kind.MEDIA) CapsuleService.cardKey.value = if (expanded) null else e.key
-                            else open(ctx, e)
+                            if (e.kind == Kind.MEDIA) {
+                                // the card's "tap outside" may have just closed it: don't reopen
+                                val justClosed = System.currentTimeMillis() - CapsuleService.cardClosedAt < 350
+                                if (CapsuleService.cardKey.value != null) CapsuleService.cardKey.value = null
+                                else if (!justClosed) CapsuleService.cardKey.value = e.key
+                            } else open(ctx, e)
                         },
-                        onLongClick = {
+                        onLong = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             if (e.kind == Kind.MEDIA) togglePlay(e) else open(ctx, e)
                         },
+                        onSwipe = { dx -> if (dx < 0) step(1) else step(-1) },
                     )
                     .animateContentSize(spring(dampingRatio = 0.7f, stiffness = 420f)),
                 contentAlignment = Alignment.Center,
@@ -359,7 +372,7 @@ private fun Label(text: String, color: Color) =
 @Composable
 private fun FadingText(text: String) {
     Text(
-        text, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+        text, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
         maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
         modifier = Modifier
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
@@ -378,52 +391,128 @@ private fun FadingText(text: String) {
 private fun MediaCard(e: CapsuleItem, accent: Color) {
     val img = rememberBitmap(e.icon)
     val ctx = LocalContext.current
+    val cs = MaterialTheme.colorScheme
+    val t = e.media?.transportControls
+    val shape = RoundedCornerShape(32.dp)
     Column(
         Modifier
-            .padding(top = 6.dp)
-            .width(330.dp)
-            .clip(RoundedCornerShape(36.dp))
-            .background(Color.Black)
-            .border(2.dp, accent, RoundedCornerShape(36.dp))
-            .padding(18.dp),
+            .padding(top = 8.dp)
+            .width(340.dp)
+            .clip(shape)
+            .background(cs.surfaceContainerHigh)
+            // a soft wash of the song's color across the top, like the Material You media player
+            .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.30f), Color.Transparent)))
+            .padding(horizontal = 18.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(60.dp).clip(RoundedCornerShape(18.dp)).background(accent)) {
-                if (img != null) Image(img, null, Modifier.size(60.dp), contentScale = ContentScale.Crop)
+            Box(Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)).background(cs.secondaryContainer)) {
+                if (img != null) Image(img, null, Modifier.size(64.dp), contentScale = ContentScale.Crop)
             }
             Column(Modifier.padding(start = 14.dp).weight(1f)) {
-                Text(e.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                Text(e.title, color = cs.onSurface, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(e.text.ifBlank { e.appName }, color = Color.White.copy(alpha = 0.65f), fontSize = 14.sp,
+                Text(e.text.ifBlank { e.appName }, color = cs.onSurfaceVariant, fontSize = 14.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            // app chip: tap to open the app
+            Box(
+                Modifier.clip(RoundedCornerShape(50)).background(cs.secondaryContainer)
+                    .combinedClickable(onClick = { CapsuleService.cardKey.value = null; open(ctx, e) })
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            ) { Text("Open", color = cs.onSecondaryContainer, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
         }
+        SongProgress(e, accent)
         Row(
-            Modifier.fillMaxWidth().padding(top = 14.dp),
+            Modifier.fillMaxWidth().padding(top = 6.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val t = e.media?.transportControls
-            CardButton(Icons.Filled.SkipPrevious, 46.dp, Color.White.copy(alpha = 0.12f)) { t?.skipToPrevious() }
-            CardButton(if (e.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, 62.dp, accent) { togglePlay(e) }
-            CardButton(Icons.Filled.SkipNext, 46.dp, Color.White.copy(alpha = 0.12f)) { t?.skipToNext() }
+            CardButton(Icons.Filled.SkipPrevious, 52.dp, CircleShape, cs.secondaryContainer, cs.onSecondaryContainer) { t?.skipToPrevious() }
+            // play/pause morphs between a circle (paused) and a rounded square (playing)
+            val corner by androidx.compose.animation.core.animateDpAsState(
+                if (e.playing) 22.dp else 36.dp, spring(dampingRatio = 0.6f, stiffness = 400f), label = "playShape")
+            CardButton(if (e.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, 72.dp,
+                RoundedCornerShape(corner), cs.primary, cs.onPrimary) { togglePlay(e) }
+            CardButton(Icons.Filled.SkipNext, 52.dp, CircleShape, cs.secondaryContainer, cs.onSecondaryContainer) { t?.skipToNext() }
         }
-        Text(
-            "Open ${e.appName}", color = accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp)
-                .combinedClickable(onClick = { CapsuleService.cardKey.value = null; open(ctx, e) }),
-        )
+    }
+}
+
+/** Where the song is, as a thick rounded Material bar (updates twice a second). */
+@Composable
+private fun SongProgress(e: CapsuleItem, accent: Color) {
+    val c = e.media ?: return
+    val dur = c.metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+    if (dur <= 0) return
+    var frac by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    LaunchedEffect(c, e.playing) {
+        while (true) {
+            val st = c.playbackState
+            if (st != null) {
+                val pos = if (st.state == android.media.session.PlaybackState.STATE_PLAYING)
+                    st.position + ((android.os.SystemClock.elapsedRealtime() - st.lastPositionUpdateTime) * st.playbackSpeed).toLong()
+                else st.position
+                frac = (pos.toFloat() / dur).coerceIn(0f, 1f)
+            }
+            delay(500)
+        }
+    }
+    val cs = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 6.dp).height(8.dp)
+        .clip(RoundedCornerShape(50)).background(cs.surfaceContainerHighest)) {
+        Box(Modifier.fillMaxWidth(frac).height(8.dp).clip(RoundedCornerShape(50)).background(cs.primary))
     }
 }
 
 @Composable
-private fun CardButton(icon: ImageVector, size: Dp, bg: Color, onClick: () -> Unit) {
+private fun CardButton(icon: ImageVector, size: Dp, shape: androidx.compose.ui.graphics.Shape, bg: Color, fg: Color, onClick: () -> Unit) {
     Box(
-        Modifier.size(size).clip(CircleShape).background(bg)
+        Modifier.size(size).clip(shape).background(bg)
             .combinedClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(size * 0.5f)) }
+    ) { Icon(icon, null, tint = fg, modifier = Modifier.size(size * 0.45f)) }
 }
+
+/**
+ * One handler for everything, so a single tap always lands: tap, long-press (play/pause or
+ * open), and a sideways swipe to flip.
+ */
+private fun Modifier.capsuleGestures(onTap: () -> Unit, onLong: () -> Unit, onSwipe: (Float) -> Unit): Modifier =
+    composed {
+        val tap = androidx.compose.runtime.rememberUpdatedState(onTap)
+        val long = androidx.compose.runtime.rememberUpdatedState(onLong)
+        val swipe = androidx.compose.runtime.rememberUpdatedState(onSwipe)
+        pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                var dx = 0f
+                var moved = false
+                val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                    while (true) {
+                        val ev = awaitPointerEvent()
+                        val ch = ev.changes.first()
+                        dx += ch.positionChange().x
+                        if (kotlin.math.abs(dx) > viewConfiguration.touchSlop) moved = true
+                        if (!ch.pressed) return@withTimeoutOrNull ch
+                    }
+                    @Suppress("UNREACHABLE_CODE") null
+                }
+                if (up != null) {
+                    if (moved) { if (kotlin.math.abs(dx) > 40f) swipe.value(dx) } else tap.value()
+                } else {
+                    if (!moved) long.value()
+                    // wait for the finger to lift (a held swipe still counts as a swipe)
+                    while (true) {
+                        val ev = awaitPointerEvent()
+                        val ch = ev.changes.first()
+                        dx += ch.positionChange().x
+                        if (!ch.pressed) break
+                    }
+                    if (moved && kotlin.math.abs(dx) > 40f) swipe.value(dx)
+                }
+            }
+        }
+    }
 
 /** The capsule's color: the app icon's strongest color, the song's art, or a fixed color per kind. */
 @Composable
