@@ -1,0 +1,239 @@
+package com.bitdroid.capsule
+
+import android.content.ComponentName
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.view.accessibility.AccessibilityManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        Prefs.load(applicationContext)
+        setContent { CapsuleTheme { Home() } }
+    }
+}
+
+@Composable
+fun CapsuleTheme(content: @Composable () -> Unit) {
+    val dark = isSystemInDarkTheme()
+    val ctx = LocalContext.current
+    val scheme = when {
+        Build.VERSION.SDK_INT >= 31 && dark -> dynamicDarkColorScheme(ctx)
+        Build.VERSION.SDK_INT >= 31 -> dynamicLightColorScheme(ctx)
+        dark -> darkColorScheme()
+        else -> lightColorScheme()
+    }
+    MaterialTheme(colorScheme = scheme, content = content)
+}
+
+private fun a11yOn(ctx: android.content.Context): Boolean {
+    val me = ComponentName(ctx, CapsuleService::class.java).flattenToString()
+    return Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+        ?.split(':')?.any { it.equals(me, true) } == true
+}
+
+@Composable
+private fun Home() {
+    val ctx = LocalContext.current
+    val owner = LocalLifecycleOwner.current
+    // re-check the two permissions every time you come back from Settings
+    var tick by remember { mutableIntStateOf(0) }
+    DisposableEffect(owner) {
+        val obs = LifecycleEventObserver { _, ev -> if (ev == Lifecycle.Event.ON_RESUME) tick++ }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    val overlayOn = remember(tick) { a11yOn(ctx) }
+    val listenOn = remember(tick) { CapsuleListener.isEnabled(ctx) }
+    val look by Prefs.look.collectAsState()
+    val shows by Prefs.shows.collectAsState()
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        Column(
+            Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Spacer(Modifier.height(70.dp)) // room for the capsule itself up top
+            Text("The Capsule Island", fontSize = 34.sp, fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary)
+            Text("A live-activity capsule around your camera, on any ROM. No root.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+            Card {
+                Step(1, "Let it see what's playing", "Notification access: music, calls, timers, downloads, navigation.", listenOn) {
+                    ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                }
+                Spacer(Modifier.height(12.dp))
+                Step(2, "Turn on the capsule", "Accessibility › The Capsule Island › On. It only draws the capsule; it doesn't read your screen.", overlayOn) {
+                    ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                }
+                if (!overlayOn || !listenOn) {
+                    Spacer(Modifier.height(12.dp))
+                    Text("Greyed out or \"Restricted setting\"? Android blocks these for apps installed from a file. " +
+                        "Open App info, tap ⋮ (top right) › Allow restricted settings, then try again.",
+                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FilledTonalButton(onClick = {
+                        ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + ctx.packageName)))
+                    }, Modifier.padding(top = 6.dp)) { Text("Open App info") }
+                }
+            }
+
+            Card {
+                Text("Try it", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                Text("Shows a sample timer and app for 20 seconds. Swipe the capsule or tap the bracket to flip.",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(onClick = { demo(ctx) }, enabled = overlayOn, modifier = Modifier.padding(top = 8.dp)) {
+                    Text(if (overlayOn) "Show a demo" else "Turn on step 2 first")
+                }
+            }
+
+            Card {
+                Text("Size & position", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                Stepper("Width", look.w, 50, 160, 5, "%", 100) { Prefs.setLook(ctx, look.copy(w = it)) }
+                Stepper("Height", look.h, 80, 140, 5, "%", 100) { Prefs.setLook(ctx, look.copy(h = it)) }
+                Stepper("Horizontal offset", look.x, -400, 400, 5, "dp10", 0) { Prefs.setLook(ctx, look.copy(x = it)) }
+                Stepper("Vertical offset", look.y, -300, 300, 5, "dp10", 0) { Prefs.setLook(ctx, look.copy(y = it)) }
+                Toggle("App-color outline", look.outline) { Prefs.setLook(ctx, look.copy(outline = it)) }
+                Toggle("Flip between activities by itself", look.autoFlip) { Prefs.setLook(ctx, look.copy(autoFlip = it)) }
+                Toggle("Hide in landscape", look.hideInLandscape) { Prefs.setLook(ctx, look.copy(hideInLandscape = it)) }
+            }
+
+            Card {
+                Text("Shows in the capsule", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                listOf(
+                    Kind.MEDIA to "Music & videos", Kind.CALL to "Calls", Kind.TIMER to "Timers",
+                    Kind.STOPWATCH to "Stopwatch", Kind.ALARM to "Alarms", Kind.NAV to "Navigation",
+                    Kind.PROGRESS to "Downloads & uploads", Kind.RECORDING to "Screen recording",
+                    Kind.CHARGING to "Charging", Kind.OTHER to "Other live activities",
+                ).forEach { (k, name) -> Toggle(name, shows[k] != false) { Prefs.setShow(ctx, k, it) } }
+            }
+
+            Text("Made by Alex Desrosier", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 24.dp))
+        }
+    }
+}
+
+private fun demo(ctx: android.content.Context) {
+    val now = System.currentTimeMillis()
+    val icon = runCatching { CapsuleListener.toBitmap(ctx.packageManager.getApplicationIcon(ctx.packageName)) }.getOrNull()
+    CapsuleState.demo.value = listOf(
+        CapsuleItem("demo_timer", Kind.TIMER, "", "Timer", null, "Timer",
+            chronoBase = now + 5 * 60_000, countDown = true, priority = 80),
+        CapsuleItem("demo_app", Kind.OTHER, ctx.packageName, "The Capsule Island", icon, "The Capsule Island",
+            priority = 70),
+    )
+    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ CapsuleState.demo.value = emptyList() }, 20_000)
+}
+
+@Composable
+private fun Card(content: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(28.dp))
+            .padding(18.dp),
+    ) { content() }
+}
+
+@Composable
+private fun Step(n: Int, title: String, body: String, done: Boolean, onClick: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(36.dp).background(
+                if (done) Color(0xFF34A853) else MaterialTheme.colorScheme.primaryContainer, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(if (done) "✓" else "$n", fontWeight = FontWeight.Bold,
+                color = if (done) Color.White else MaterialTheme.colorScheme.onPrimaryContainer)
+        }
+        Column(Modifier.padding(start = 14.dp).weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold)
+            Text(body, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (!done) FilledTonalButton(onClick, contentPadding = PaddingValues(horizontal = 14.dp)) { Text("Open") }
+    }
+}
+
+@Composable
+private fun Stepper(name: String, value: Int, min: Int, max: Int, step: Int, unit: String, def: Int, set: (Int) -> Unit) {
+    val label = if (unit == "dp10") "%.1f dp".format(value / 10f) else "$value$unit"
+    Column(Modifier.padding(top = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(name, Modifier.weight(1f))
+            Text(label, fontWeight = FontWeight.SemiBold)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            FilledTonalIconButton(onClick = { set((value - step).coerceIn(min, max)) }) { Text("−", fontSize = 20.sp) }
+            Slider(
+                value = value.toFloat(), onValueChange = { set((it / step).toInt() * step) },
+                valueRange = min.toFloat()..max.toFloat(), modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+            )
+            FilledTonalIconButton(onClick = { set((value + step).coerceIn(min, max)) }) { Text("+", fontSize = 20.sp) }
+            FilledTonalIconButton(onClick = { set(def) }) { Text("↺", fontSize = 18.sp) }
+        }
+    }
+}
+
+@Composable
+private fun Toggle(name: String, on: Boolean, set: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(name, Modifier.weight(1f))
+        Switch(on, set)
+    }
+}

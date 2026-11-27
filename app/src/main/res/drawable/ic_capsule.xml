@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- black capsule with a blue outline, colored tile on the left, camera dot -->
+    <path android:fillColor="#1A73E8" android:pathData="M38,40h32a14,14 0,0 1,0 28h-32a14,14 0,0 1,0 -28z"/>
+    <path android:fillColor="#000000" android:pathData="M38,42.5h32a11.5,11.5 0,0 1,0 23h-32a11.5,11.5 0,0 1,0 -23z"/>
+    <path android:fillColor="#1A73E8" android:pathData="M37,45h12a9,9 0,0 1,0 18h-12a9,9 0,0 1,0 -18z"/>
+    <path android:fillColor="#3C4043" android:pathData="M58,54m-3.5,0a3.5,3.5 0,1 1,7 0a3.5,3.5 0,1 1,-7 0"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M63,52h9v4h-9z"/>
+    <path android:strokeColor="#80868B" android:strokeWidth="2.5" android:strokeLineCap="round" android:pathData="M88,46a12,12 0,0 1,0 16"/>
+</vector>
