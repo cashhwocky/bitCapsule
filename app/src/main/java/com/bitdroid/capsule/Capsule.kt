@@ -163,7 +163,7 @@ fun CardOverlay(state: androidx.compose.animation.core.MutableTransitionState<Bo
         exit = fadeOut(tween(120)) + scaleOut(tween(160), targetScale = 0.6f,
             transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)),
     ) {
-        if (e != null) MediaCard(e, accent)
+        if (e != null) { if (e.kind == Kind.MEDIA) MediaCard(e, accent) else InfoCard(e, accent) }
     }
 }
 
@@ -212,12 +212,11 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
                     .capsuleGestures(
                         onTap = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            if (e.kind == Kind.MEDIA) {
-                                // the card's "tap outside" may have just closed it: don't reopen
-                                val justClosed = System.currentTimeMillis() - CapsuleService.cardClosedAt < 350
-                                if (CapsuleService.cardKey.value != null) CapsuleService.cardKey.value = null
-                                else if (!justClosed) CapsuleService.cardKey.value = e.key
-                            } else open(ctx, e)
+                            // one tap: the card drops out (music player, or the download/timer/call card)
+                            // the card's "tap outside" may have just closed it: don't reopen
+                            val justClosed = System.currentTimeMillis() - CapsuleService.cardClosedAt < 350
+                            if (CapsuleService.cardKey.value != null) CapsuleService.cardKey.value = null
+                            else if (!justClosed) CapsuleService.cardKey.value = e.key
                         },
                         onLong = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -458,6 +457,75 @@ private fun MediaCard(e: CapsuleItem, accent: Color) {
             }
             PlainButton(Icons.Filled.SkipNext) { t?.skipToNext() }
         }
+    }
+}
+
+/**
+ * The card for everything that isn't music: downloads, installs, timers, calls, navigation,
+ * charging. Tap anywhere on it to open the app.
+ */
+@Composable
+private fun InfoCard(e: CapsuleItem, accent: Color) {
+    val ctx = LocalContext.current
+    val img = rememberBitmap(e.icon)
+    Column(
+        Modifier
+            .padding(top = 8.dp)
+            .width(340.dp)
+            .clip(RoundedCornerShape(34.dp))
+            .background(Color.Black)
+            .background(Brush.radialGradient(
+                listOf(accent.copy(alpha = 0.38f), Color.Transparent),
+                center = androidx.compose.ui.geometry.Offset(90f, 40f), radius = 520f))
+            .combinedClickable(
+                interactionSource = remember { MutableInteractionSource() }, indication = null,
+                onClick = { CapsuleService.cardKey.value = null; open(ctx, e) },
+            )
+            .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 18.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(52.dp)) { Tile(e, 52.dp, accent) }
+            Column(Modifier.padding(start = 14.dp).weight(1f)) {
+                val head = when (e.kind) {
+                    Kind.PROGRESS, Kind.OTHER -> e.text.ifBlank { e.appName }
+                    Kind.NAV -> e.title
+                    else -> e.appName
+                }
+                val sub = when (e.kind) {
+                    Kind.PROGRESS, Kind.OTHER -> e.appName
+                    Kind.NAV -> e.text
+                    else -> e.text.takeIf { it != e.appName }.orEmpty()
+                }
+                Text(head, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (sub.isNotBlank()) Text(sub, color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Box(
+                Modifier.clip(RoundedCornerShape(50)).background(accent.copy(alpha = 0.22f))
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+            ) { Text("Open", color = accent, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+        }
+        when {
+            e.chronoBase > 0 -> {
+                val now = ticking()
+                val ms = if (e.countDown) e.chronoBase - now else now - e.chronoBase
+                Text(fmtClock(ms), color = accent, fontSize = 40.sp, fontWeight = FontWeight.Bold,
+                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                    modifier = Modifier.padding(top = 12.dp))
+            }
+            e.progress >= 0 -> {
+                val p by androidx.compose.animation.core.animateFloatAsState(e.progress / 100f, label = "p")
+                Box(Modifier.padding(top = 18.dp).fillMaxWidth().height(8.dp)
+                    .clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f))) {
+                    Box(Modifier.fillMaxWidth(p).height(8.dp).clip(RoundedCornerShape(50)).background(accent))
+                }
+                Text("${e.progress}%", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 6.dp))
+            }
+        }
+        Text("Tap to open", color = Color.White.copy(alpha = 0.4f), fontSize = 11.sp,
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp))
     }
 }
 
