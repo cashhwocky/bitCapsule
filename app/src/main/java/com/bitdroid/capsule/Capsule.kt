@@ -421,7 +421,7 @@ private fun MediaCard(e: CapsuleItem, accent: Color) {
     val dur = c?.metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION) ?: 0L
     var pos by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     var device by remember { mutableStateOf(outputDeviceName(ctx)) }
-    var liked by remember(e.title) { mutableStateOf(false) }
+    var like by remember(e.title) { mutableStateOf(likeState(c)) }
     LaunchedEffect(c, e.playing) {
         while (true) {
             val st = c?.playbackState
@@ -431,20 +431,23 @@ private fun MediaCard(e: CapsuleItem, accent: Color) {
                 else st.position
             }
             device = outputDeviceName(ctx)
+            like = likeState(c)
             delay(500)
         }
     }
     Box(Modifier.padding(top = 8.dp)) {
         SamsungPlayer(
             art = img, title = e.title, artist = e.text, playing = e.playing,
-            positionMs = pos, durationMs = dur, accent = accent, deviceName = device, liked = liked,
+            positionMs = pos, durationMs = dur, accent = accent, deviceName = device,
+            liked = like.second, likeSupported = like.first,
             onSeek = { t?.seekTo(it); pos = it },
             onPrev = { t?.skipToPrevious() },
             onToggle = { togglePlay(e) },
             onNext = { t?.skipToNext() },
             onLike = {
-                liked = !liked
-                runCatching { t?.setRating(android.media.Rating.newHeartRating(liked)) }
+                // flip it right away, then the app's own state takes over on the next update
+                like = like.first to !like.second
+                toggleLike(c)
             },
             onOutput = { CapsuleService.cardKey.value = null; openOutputSwitcher(ctx) },
             onOpen = { CapsuleService.cardKey.value = null; open(ctx, e) },
