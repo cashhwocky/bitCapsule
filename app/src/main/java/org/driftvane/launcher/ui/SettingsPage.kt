@@ -107,7 +107,7 @@ fun SettingsPage(model: LauncherModel, onClose: () -> Unit) {
                                 NavRow("Gestures & feel", "Swipe down, haptics, lock layout", G.HAND, Color(0xFFFFB59C)) { page = SPage.GESTURES }
                                 NavRow("Look", "Accent color, glass", G.PALETTE, model.accent) { page = SPage.LOOK }
                                 NavRow("Hidden apps", "${model.hiddenApps.size} hidden" + if (Biometric.available(ctxBio)) " · \uD83D\uDD12" else "", G.HIDE, Color(0xFFA6ADB2), last = true) {
-                                    Biometric.prompt(ctxBio, "Hidden apps", "Unlock to see your hidden apps") { page = SPage.HIDDEN }
+                                    Biometric.prompt(ctxBio, "Hidden apps", "Unlock to see your hidden apps", onOk = { page = SPage.HIDDEN })
                                 }
                             }
                         }
@@ -153,7 +153,7 @@ fun SettingsPage(model: LauncherModel, onClose: () -> Unit) {
                             }
                         }
                         item {
-                            val packs = remember { IconPacks.installed(ctxBio) }
+                            val packs = remember { org.driftvane.launcher.IconPacks.installed(ctxBio) }
                             Group(title = "Icon pack") {
                                 CheckRow("None", "Each app's own icon", model.iconPack.isEmpty(), model.accent, last = packs.isEmpty()) { model.changeIconPack("") }
                                 packs.forEachIndexed { i, pack ->
