@@ -214,7 +214,8 @@ fun SettingsPage(model: LauncherModel, onClose: () -> Unit) {
                                 ToggleRow("Top of first page", model.showGlance, model.accent) { model.changeGlance(it) }
                                 ToggleRow("Panel behind apps", model.gridPanel, model.accent) { model.changeGridPanel(it) }
                                 ToggleRow("Page dots", model.showDots, model.accent) { model.changeDots(it) }
-                                ToggleRow("Search pill above the dock", model.searchPill, model.accent, last = true) { model.changeSearchPill(it) }
+                                ToggleRow("Search pill above the dock", model.searchPill, model.accent) { model.changeSearchPill(it) }
+                                ToggleRow("News feed (swipe right from page one)", model.newsFeed, model.accent, last = true) { model.changeNewsFeed(it) }
                             }
                         }
                     }
@@ -376,6 +377,7 @@ private fun styleHint(id: String) = when (id) {
     "morph" -> "Tiles and apps in one shape; hold anything to move it"
     "orbit" -> "Apps on a ring around the clock; spin it"
     "bloom" -> "Big Material You tiles in your wallpaper's colors, a giant clock"
+    "pixel" -> "The Pixel Launcher look: At a glance, app names, search under the dock, its own drawer"
     "stock" -> "Classic: a plain stock look with no Material You, round icons, white search bar"
     "frame" -> "Your wallpaper in a window with the clock"
     "split" -> "Swipeable cards on top, apps below"
