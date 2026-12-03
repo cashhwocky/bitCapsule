@@ -60,7 +60,9 @@ fun PixelTop(model: LauncherModel, onNews: () -> Unit = {}) {
     val ctx = LocalContext.current
     val tick = LocalResumeTick.current
     var weather by remember { mutableStateOf<BWeather?>(null) }
+    var event by remember { mutableStateOf<BEvent?>(null) }
     LaunchedEffect(tick / 6) { loadWeather(ctx)?.let { weather = it } }
+    LaunchedEffect(tick) { event = loadNextEvent(ctx) }
     val date = remember(tick) { SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(Date()) }
     val big = TextStyle(color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.W500, shadow = GlanceShadow)
     val small = TextStyle(color = Color(0xE6FFFFFF), fontSize = 14.sp, fontWeight = FontWeight.W500, shadow = GlanceShadow)
@@ -85,11 +87,21 @@ fun PixelTop(model: LauncherModel, onNews: () -> Unit = {}) {
             }
         }
         Spacer(Modifier.height(2.dp))
+        val ev = event
         val w = weather
-        Text(
-            if (w != null) "${weatherEmoji(w.code).second} · H ${w.hi}°  L ${w.lo}°" else "Swipe right for News",
-            style = small,
-        )
+        if (ev != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(6.dp).background(Color(0xFFFFB36B), androidx.compose.foundation.shape.CircleShape))
+                Spacer(Modifier.width(8.dp))
+                Text("${ev.title} · ${ev.time}", style = small, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+        } else {
+            Text(
+                if (w != null) "${weatherEmoji(w.code).second} · H ${w.hi}°  L ${w.lo}°" else "Swipe right for News",
+                style = small,
+            )
+        }
     }
 }
 

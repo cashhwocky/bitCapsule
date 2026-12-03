@@ -224,6 +224,14 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
         private set
     var dockStyle by mutableStateOf(prefs.getString("dock_style", "line")!!)
         private set
+    /** Third-party icon pack package (empty = none, use each app's own icon). */
+    var iconPack by mutableStateOf(prefs.getString("icon_pack", "")!!)
+        private set
+    fun changeIconPack(pkg: String) {
+        if (pkg == iconPack) return
+        iconPack = pkg; prefs.edit().putString("icon_pack", pkg).apply()
+        if (loaded) reload()
+    }
     var haptics by mutableStateOf(prefs.getBoolean("haptics", true))
         private set
     var lockLayout by mutableStateOf(prefs.getBoolean("lock_layout", false))
@@ -608,7 +616,9 @@ class LauncherModel(private val context: Context, private val scope: CoroutineSc
     }
 
     private fun entryFor(info: LauncherActivityInfo, size: Int): AppEntry {
-        val d = info.getIcon(context.resources.displayMetrics.densityDpi)
+        val packed = if (iconPack.isNotEmpty())
+            org.driftvane.launcher.IconPacks.iconFor(context, iconPack, info.componentName) else null
+        val d = packed ?: info.getIcon(context.resources.displayMetrics.densityDpi)
         return AppEntry(
             key = info.componentName.flattenToString(),
             label = info.label.toString(),

@@ -69,6 +69,7 @@ private enum class SPage(val title: String) {
 /** Full-screen Home settings with sub-pages that slide in, like a phone's own Settings. */
 @Composable
 fun SettingsPage(model: LauncherModel, onClose: () -> Unit) {
+    val ctxBio = androidx.compose.ui.platform.LocalContext.current
     var page by remember { mutableStateOf(SPage.ROOT) }
     BackHandler { if (page == SPage.ROOT) onClose() else page = SPage.ROOT }
     Box(
@@ -105,7 +106,9 @@ fun SettingsPage(model: LauncherModel, onClose: () -> Unit) {
                             Group {
                                 NavRow("Gestures & feel", "Swipe down, haptics, lock layout", G.HAND, Color(0xFFFFB59C)) { page = SPage.GESTURES }
                                 NavRow("Look", "Accent color, glass", G.PALETTE, model.accent) { page = SPage.LOOK }
-                                NavRow("Hidden apps", "${model.hiddenApps.size} hidden", G.HIDE, Color(0xFFA6ADB2), last = true) { page = SPage.HIDDEN }
+                                NavRow("Hidden apps", "${model.hiddenApps.size} hidden" + if (Biometric.available(ctxBio)) " · \uD83D\uDD12" else "", G.HIDE, Color(0xFFA6ADB2), last = true) {
+                                    Biometric.prompt(ctxBio, "Hidden apps", "Unlock to see your hidden apps") { page = SPage.HIDDEN }
+                                }
                             }
                         }
                         item {
@@ -147,6 +150,17 @@ fun SettingsPage(model: LauncherModel, onClose: () -> Unit) {
                         item {
                             Group(title = "Size") {
                                 Seg(listOf("S" to 1f, "M" to 1.1f, "L" to 1.18f, "XL" to 1.26f), model.iconScale, model.accent) { model.changeIconScale(it) }
+                            }
+                        }
+                        item {
+                            val packs = remember { IconPacks.installed(ctxBio) }
+                            Group(title = "Icon pack") {
+                                CheckRow("None", "Each app's own icon", model.iconPack.isEmpty(), model.accent, last = packs.isEmpty()) { model.changeIconPack("") }
+                                packs.forEachIndexed { i, pack ->
+                                    CheckRow(pack.label, null, model.iconPack == pack.pkg, model.accent, last = i == packs.lastIndex) { model.changeIconPack(pack.pkg) }
+                                }
+                                if (packs.isEmpty()) Text("Install an icon pack from the Play Store to use it here.",
+                                    color = Color(0x99FFFFFF), fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                             }
                         }
                         item {
