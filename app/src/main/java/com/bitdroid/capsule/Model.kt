@@ -109,9 +109,9 @@ data class Geo(val camDp: Float, val h: Float, val top: Float, val gap: Float, v
             val camCenterY = cut?.exactCenterY()?.div(density) ?: (12f + camDp / 2)
             val h = (camDp + 6f).coerceIn(28f, 36f) * look.h / 100f
             val top = (camCenterY - h / 2).coerceAtLeast(0f)
-            val gap = camDp + 4f
-            val sideMax = if (look.avoidStatusBar) minOf(22f, SIDE_MAX * look.w / 100f) else SIDE_MAX * look.w / 100f
-            val winW = sideMax * 2 + gap + (if (look.avoidStatusBar) 0f else BRACKET * 2) + 6f + 4f
+            val gap = camDp + (if (look.avoidStatusBar) 2f else 4f)
+            val sideMax = if (look.avoidStatusBar) minOf(24f, SIDE_MAX * look.w / 100f) else SIDE_MAX * look.w / 100f
+            val winW = sideMax * 2 + gap + (if (look.avoidStatusBar) 0f else BRACKET * 2) + (if (look.avoidStatusBar) 4f else 6f) + 4f
             val winH = top + h + 4f
             val camX = cut?.exactCenterX()?.div(density) ?: (screenW / density / 2f)
             return Geo(camDp, h, top, gap, sideMax, winW, winH, camX)

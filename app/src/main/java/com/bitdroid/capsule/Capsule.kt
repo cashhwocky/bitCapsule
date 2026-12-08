@@ -75,7 +75,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -206,7 +205,7 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
         if (n > 1 && look.autoFlip && !expanded) { delay(6000); dir = 1; idx = (idx + 1).mod(n) }
     }
 
-    val accent by animateColorAsState(if (look.nothingStyle) Color.White else accentOf(e), tween(380), label = "accent")
+    val accent by animateColorAsState(accentOf(e), tween(380), label = "accent")
     val gap = geo.gap.dp
     val side = minOf(wantedSide(e).value * look.w / 100f, geo.sideMax).dp
 
@@ -216,11 +215,9 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
             Box(
                 Modifier
                     .height(h)
-                    .then(if (look.outline) Modifier.shadow(10.dp, RoundedCornerShape(50),
-                        ambientColor = accent, spotColor = accent) else Modifier)
                     .clip(RoundedCornerShape(50))
                     .background(Color.Black)
-                    .then(if (look.outline) Modifier.border(1.5.dp, accent.copy(alpha = 0.8f), RoundedCornerShape(50)) else Modifier)
+                    .then(if (look.outline) Modifier.border(1.dp, accent, RoundedCornerShape(50)) else Modifier)
                     .capsuleGestures(
                         onTap = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -248,9 +245,9 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
                     },
                     label = "capsule",
                 ) { ev ->
-                    Row(Modifier.padding(horizontal = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.padding(horizontal = if (look.avoidStatusBar) 2.dp else 3.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.width(side), contentAlignment = Alignment.CenterStart) {
-                            Tile(ev, if (look.avoidStatusBar) minOf(h - 6.dp, 20.dp) else h - 6.dp, accentOf(ev), look.nothingStyle, look.avoidStatusBar)
+                            Tile(ev, if (look.avoidStatusBar) { if (ev.kind == Kind.MEDIA) h - 4.dp else minOf(h - 6.dp, 20.dp) } else h - 6.dp, accentOf(ev), look.nothingStyle, look.avoidStatusBar, side)
                         }
                         Spacer(Modifier.width(gap))
                         Box(Modifier.width(side).padding(end = if (look.avoidStatusBar) 2.dp else 6.dp), contentAlignment = Alignment.CenterEnd) {
@@ -325,12 +322,13 @@ private fun Bracket(visible: Boolean, left: Boolean, h: Dp, onTap: () -> Unit) {
 private fun rememberBitmap(b: Bitmap?): ImageBitmap? = remember(b) { b?.asImageBitmap() }
 
 @Composable
-private fun Tile(e: CapsuleItem, size: Dp, accent: Color, nothing: Boolean = false, compact: Boolean = false) {
+private fun Tile(e: CapsuleItem, size: Dp, accent: Color, nothing: Boolean = false, compact: Boolean = false, availableWidth: Dp = size) {
     val img = rememberBitmap(e.icon)
     when (e.kind) {
         // Samsung: music gets a wide rounded tile of the album art
         Kind.MEDIA -> {
-            val box = Modifier.width(if (nothing || compact) size else size * 1.8f).height(size).clip(RoundedCornerShape(size * 0.42f))
+            val artWidth = if (compact) minOf(size, availableWidth) else if (nothing) size else size * 1.8f
+            val box = Modifier.width(artWidth).height(size).clip(RoundedCornerShape(if (compact) minOf(artWidth, size) * 0.32f else size * 0.42f))
             if (img != null) Image(img, null, box, contentScale = ContentScale.Crop)
             else Box(box.background(accent))
         }

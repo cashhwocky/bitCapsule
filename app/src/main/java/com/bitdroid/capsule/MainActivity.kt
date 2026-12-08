@@ -156,7 +156,7 @@ private fun Home() {
                 Toggle("Nothing Island style", look.nothingStyle) { Prefs.setLook(ctx, look.copy(nothingStyle = it)) }
                 Text("Monochrome capsule, dot-matrix timers and minimal music controls. Turn off to restore the original style.",
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Toggle("App-color outline", look.outline) { Prefs.setLook(ctx, look.copy(outline = it)) }
+                Toggle("App-color outline (no glow)", look.outline) { Prefs.setLook(ctx, look.copy(outline = it)) }
                 Toggle("Flip between activities by itself", look.autoFlip) { Prefs.setLook(ctx, look.copy(autoFlip = it)) }
                 Toggle("Hide in landscape", look.hideInLandscape) { Prefs.setLook(ctx, look.copy(hideInLandscape = it)) }
             }
