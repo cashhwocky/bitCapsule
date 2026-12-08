@@ -151,7 +151,7 @@ private fun Home() {
                 Stepper("Horizontal offset", look.x, -400, 400, 5, "dp10", 0) { Prefs.setLook(ctx, look.copy(x = it)) }
                 Stepper("Vertical offset", look.y, -300, 300, 5, "dp10", 0) { Prefs.setLook(ctx, look.copy(y = it)) }
                 Toggle("Avoid status bar icons", look.avoidStatusBar) { Prefs.setLook(ctx, look.copy(avoidStatusBar = it)) }
-                Text("Places the capsule just below the status bar so notifications, signal and battery icons stay visible. Turn off for the original camera placement.",
+                Text("Keeps the capsule centered on the camera, using smaller activity indicators to reduce icon overlap. Very crowded status bars may still overlap.",
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Toggle("Nothing Island style", look.nothingStyle) { Prefs.setLook(ctx, look.copy(nothingStyle = it)) }
                 Text("Monochrome capsule, dot-matrix timers and minimal music controls. Turn off to restore the original style.",

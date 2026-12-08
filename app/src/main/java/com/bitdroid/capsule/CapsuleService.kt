@@ -77,18 +77,6 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
         return Geo.of(cutout(), resources.displayMetrics.density, wm.currentWindowMetrics.bounds.width(), Prefs.look.value)
     }
 
-    // Accessibility overlays cannot reserve space in SystemUI's status bar.
-    // Use the real top inset (including the cutout), not a fixed phone-specific offset.
-    private fun overlayY(g: Geo, look: Prefs.Look, density: Float): Int {
-        val manual = look.y / 10f * density
-        if (!look.avoidStatusBar) return manual.toInt()
-        val wm = getSystemService(WindowManager::class.java)
-        val insets = wm.currentWindowMetrics.windowInsets.getInsetsIgnoringVisibility(
-            android.view.WindowInsets.Type.statusBars() or android.view.WindowInsets.Type.displayCutout())
-        val safeTop = insets.top + 4f * density
-        return kotlin.math.ceil(safeTop - g.top * density + manual.coerceAtLeast(0f)).toInt()
-    }
-
     private fun baseParams() = WindowManager.LayoutParams(
         WindowManager.LayoutParams.WRAP_CONTENT,
         WindowManager.LayoutParams.WRAP_CONTENT,
@@ -125,8 +113,11 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
         runCatching { wm.addView(v, lp) }.onSuccess { view = v }
         place()
         lifecycleScope.launch { Prefs.look.collect {
-            geoState.value = geo()
-            cardKey.value = null
+            val next = geo()
+            if (geoState.value != next) {
+                geoState.value = next
+                cardKey.value = null
+            }
             place()
         } }
         lifecycleScope.launch { shown.collect { place() } }
@@ -149,7 +140,7 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
             val look = Prefs.look.value
             val screenWdp = wm.currentWindowMetrics.bounds.width() / d
             val nx = ((g.camX - screenWdp / 2f + look.x / 10f) * d).toInt()
-            val ny = overlayY(g, look, d)
+            val ny = (look.y / 10f * d).toInt()
             val nw = (g.winW * d).toInt()
             val nh = (g.winH * d).toInt()
             val passThrough = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
@@ -191,7 +182,7 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
             flags = flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
             val screenWdp = wm.currentWindowMetrics.bounds.width() / d
             x = ((g.camX - screenWdp / 2f + look.x / 10f) * d).toInt()
-            y = overlayY(g, look, d) + ((g.top + g.h) * d).toInt()
+            y = ((g.top + g.h + look.y / 10f) * d).toInt()
         }
         runCatching { wm.addView(c, lp) }.onSuccess { card = c }
     }

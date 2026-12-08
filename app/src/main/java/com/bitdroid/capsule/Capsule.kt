@@ -125,6 +125,9 @@ fun CapsuleOverlay(geo: Geo) = OverlayTheme {
     val land by CapsuleService.landscape.collectAsState()
     val hidden = shade || (land && look.hideInLandscape)
     SideEffectShown(items.isNotEmpty() && !hidden)
+    var lastItems by remember { mutableStateOf(items) }
+    androidx.compose.runtime.SideEffect { if (items.isNotEmpty()) lastItems = items }
+    val displayedItems = items.ifEmpty { lastItems }
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Box(Modifier.padding(top = geo.top.dp)) {
@@ -133,7 +136,7 @@ fun CapsuleOverlay(geo: Geo) = OverlayTheme {
                 enter = fadeIn(tween(140)) + scaleIn(spring(dampingRatio = 0.6f, stiffness = 320f), initialScale = 0.4f),
                 exit = fadeOut(tween(160)) + scaleOut(tween(200), targetScale = 0.4f),
             ) {
-                Capsule(items, geo, look)
+                Capsule(displayedItems, geo, look)
             }
         }
     }
@@ -154,9 +157,16 @@ fun CardOverlay(state: androidx.compose.animation.core.MutableTransitionState<Bo
     val items by CapsuleState.items.collectAsState()
     val key by CapsuleService.cardKey.collectAsState()
     val look by Prefs.look.collectAsState()
-    val e = items.firstOrNull { it.key == key }
-    // the song really went away (not just a blip while the list updates): close the card
-    LaunchedEffect(e == null) { if (e == null) { delay(600); CapsuleService.cardKey.value = null } }
+    val selected = items.firstOrNull { it.key == key }
+    var lastSelected by remember { mutableStateOf(selected) }
+    androidx.compose.runtime.SideEffect { if (selected != null) lastSelected = selected }
+    val e = selected ?: lastSelected
+    LaunchedEffect(key, selected == null) {
+        if (key != null && selected == null) {
+            delay(600)
+            if (CapsuleService.cardKey.value == key) CapsuleService.cardKey.value = null
+        }
+    }
     val accent = if (look.nothingStyle) Color.White else e?.let { accentOf(it) } ?: Color(0xFF1A73E8)
     AnimatedVisibility(
         visibleState = state,
@@ -202,7 +212,7 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Bracket(n > 1, left = true, h = h) { step(-1) }
+            Bracket(n > 1 && !look.avoidStatusBar, left = true, h = h) { step(-1) }
             Box(
                 Modifier
                     .height(h)
@@ -240,16 +250,16 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
                 ) { ev ->
                     Row(Modifier.padding(horizontal = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.width(side), contentAlignment = Alignment.CenterStart) {
-                            Tile(ev, h - 6.dp, accentOf(ev), look.nothingStyle)
+                            Tile(ev, if (look.avoidStatusBar) minOf(h - 6.dp, 20.dp) else h - 6.dp, accentOf(ev), look.nothingStyle, look.avoidStatusBar)
                         }
                         Spacer(Modifier.width(gap))
-                        Box(Modifier.width(side).padding(end = 6.dp), contentAlignment = Alignment.CenterEnd) {
-                            RightSide(ev, accentOf(ev), look.nothingStyle)
+                        Box(Modifier.width(side).padding(end = if (look.avoidStatusBar) 2.dp else 6.dp), contentAlignment = Alignment.CenterEnd) {
+                            if (look.avoidStatusBar) CompactIndicator(ev, look.nothingStyle) else RightSide(ev, accentOf(ev), look.nothingStyle)
                         }
                     }
                 }
             }
-            Bracket(n > 1, left = false, h = h) { step(1) }
+            Bracket(n > 1 && !look.avoidStatusBar, left = false, h = h) { step(1) }
         }
 
     }
@@ -315,12 +325,12 @@ private fun Bracket(visible: Boolean, left: Boolean, h: Dp, onTap: () -> Unit) {
 private fun rememberBitmap(b: Bitmap?): ImageBitmap? = remember(b) { b?.asImageBitmap() }
 
 @Composable
-private fun Tile(e: CapsuleItem, size: Dp, accent: Color, nothing: Boolean = false) {
+private fun Tile(e: CapsuleItem, size: Dp, accent: Color, nothing: Boolean = false, compact: Boolean = false) {
     val img = rememberBitmap(e.icon)
     when (e.kind) {
         // Samsung: music gets a wide rounded tile of the album art
         Kind.MEDIA -> {
-            val box = Modifier.width(if (nothing) size else size * 1.8f).height(size).clip(RoundedCornerShape(size * 0.42f))
+            val box = Modifier.width(if (nothing || compact) size else size * 1.8f).height(size).clip(RoundedCornerShape(size * 0.42f))
             if (img != null) Image(img, null, box, contentScale = ContentScale.Crop)
             else Box(box.background(accent))
         }
@@ -361,6 +371,25 @@ private fun EqBars(playing: Boolean, color: Color, height: Dp) {
             Box(Modifier.width(3.5.dp).height(height * (if (playing) f else 0.3f))
                 .clip(RoundedCornerShape(50)).background(color))
         }
+    }
+}
+
+/** Compact mode uses glyphs instead of truncated text in the narrow camera area. */
+@Composable
+private fun CompactIndicator(e: CapsuleItem, nothing: Boolean) {
+    if (e.kind == Kind.MEDIA) {
+        if (nothing) NothingWave(e.playing, Modifier.width(18.dp).height(18.dp))
+        else EqBars(e.playing, accentOf(e), 13.dp)
+    } else {
+        Icon(when (e.kind) {
+            Kind.CALL -> Icons.Filled.Call
+            Kind.TIMER, Kind.STOPWATCH -> Icons.Filled.Timer
+            Kind.ALARM -> Icons.Filled.Alarm
+            Kind.NAV -> Icons.Filled.Navigation
+            Kind.RECORDING -> Icons.Filled.FiberManualRecord
+            Kind.CHARGING -> Icons.Filled.BatteryChargingFull
+            else -> Icons.Filled.Download
+        }, e.appName, tint = Color.White, modifier = Modifier.size(15.dp))
     }
 }
 
