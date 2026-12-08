@@ -254,7 +254,7 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
                     label = "capsule",
                 ) { ev ->
                     Row(Modifier.padding(horizontal = if (look.avoidStatusBar) 2.dp else 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.width(side), contentAlignment = Alignment.CenterStart) {
+                        Box(Modifier.width(side), contentAlignment = if (look.avoidStatusBar) Alignment.Center else Alignment.CenterStart) {
                             Tile(ev, if (look.avoidStatusBar) { if (ev.kind == Kind.MEDIA) h - 4.dp else minOf(h - 6.dp, 20.dp) } else h - 6.dp, accentOf(ev), style == CapsuleStyle.NOTHING || style == CapsuleStyle.MINIMAL, look.avoidStatusBar, side, look.artShape, style)
                         }
                         Spacer(Modifier.width(gap))
@@ -338,11 +338,12 @@ private fun Tile(e: CapsuleItem, size: Dp, accent: Color, nothing: Boolean = fal
         // Samsung: music gets a wide rounded tile of the album art
         Kind.MEDIA -> {
             val square = artShape != ArtShape.AUTO || style != CapsuleStyle.ONE_UI
-            val artWidth = if (compact) minOf(size, availableWidth) else if (square || nothing) size else size * 1.8f
-            val artHeight = if (artShape == ArtShape.ROUND) minOf(size, artWidth) else size
+            val artWidth = if (compact || square || nothing) minOf(size, availableWidth) else size * 1.8f
+            val artHeight = if (compact || square || nothing) minOf(size, artWidth) else size
             val round = artShape == ArtShape.ROUND || (artShape == ArtShape.AUTO && style == CapsuleStyle.MINIMAL)
             val artClip = if (round) CircleShape else RoundedCornerShape(if (artShape == ArtShape.SQUARE || style == CapsuleStyle.PIXEL) 5.dp else if (compact) minOf(artWidth, size) * 0.32f else size * 0.42f)
-            val box = Modifier.width(artWidth).height(artHeight).clip(artClip)
+            // Compact and square artwork must use the same dimension on both axes.
+            val box = (if (compact || square || nothing) Modifier.size(artWidth) else Modifier.width(artWidth).height(artHeight)).clip(artClip)
             if (img != null) Image(img, null, box, contentScale = ContentScale.Crop)
             else Box(box.background(accent))
         }
