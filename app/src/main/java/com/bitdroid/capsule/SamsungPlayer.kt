@@ -128,10 +128,11 @@ fun SamsungPlayer(
     onOpen: () -> Unit,
     onTouch: () -> Unit = {},
     nothing: Boolean = false,
+    style: PlayerStyle = if (nothing) PlayerStyle.NOTHING else PlayerStyle.ONE_UI,
 ) {
-    if (nothing) {
+    if (style != PlayerStyle.ONE_UI) {
         NothingPlayer(art, title, artist, playing, positionMs, durationMs, deviceName,
-            liked, likeSupported, onSeek, onPrev, onToggle, onNext, onLike, onOutput, onOpen, onTouch)
+            liked, likeSupported, onSeek, onPrev, onToggle, onNext, onLike, onOutput, onOpen, onTouch, style, accent)
         return
     }
     SamsungCard(art, accent) {

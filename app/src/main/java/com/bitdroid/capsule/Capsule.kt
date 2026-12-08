@@ -166,7 +166,7 @@ fun CardOverlay(state: androidx.compose.animation.core.MutableTransitionState<Bo
             if (CapsuleService.cardKey.value == key) CapsuleService.cardKey.value = null
         }
     }
-    val accent = if (look.nothingStyle) Color.White else e?.let { accentOf(it) } ?: Color(0xFF1A73E8)
+    val accent = if (look.playerStyle == PlayerStyle.NOTHING) Color.White else e?.let { accentOf(it) } ?: Color(0xFF1A73E8)
     AnimatedVisibility(
         visibleState = state,
         enter = fadeIn(tween(160)) + scaleIn(spring(dampingRatio = 0.7f, stiffness = 420f), initialScale = 0.6f,
@@ -174,7 +174,7 @@ fun CardOverlay(state: androidx.compose.animation.core.MutableTransitionState<Bo
         exit = fadeOut(tween(120)) + scaleOut(tween(160), targetScale = 0.6f,
             transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)),
     ) {
-        if (e != null) { if (e.kind == Kind.MEDIA) MediaCard(e, accent, look.nothingStyle) else InfoCard(e, accent, look.nothingStyle) }
+        if (e != null) { if (e.kind == Kind.MEDIA) MediaCard(e, accent, look.playerStyle) else InfoCard(e, accent, look.playerStyle == PlayerStyle.NOTHING) }
     }
 }
 
@@ -205,7 +205,15 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
         if (n > 1 && look.autoFlip && !expanded) { delay(6000); dir = 1; idx = (idx + 1).mod(n) }
     }
 
-    val accent by animateColorAsState(accentOf(e), tween(380), label = "accent")
+    val itemAccent = accentOf(e)
+    val accent by animateColorAsState(when (look.outlineTone) {
+        OutlineTone.APP -> itemAccent
+        OutlineTone.WHITE -> Color.White
+        OutlineTone.RED -> Color(0xFFE51C27)
+    }, tween(380), label = "accent")
+    val style = look.capsuleStyle
+    val shape = if (style == CapsuleStyle.PIXEL) RoundedCornerShape(h * 0.36f) else RoundedCornerShape(50)
+    val capsuleColor = if (style == CapsuleStyle.PIXEL) Color(0xFF171B22) else Color.Black
     val gap = geo.gap.dp
     val side = minOf(wantedSide(e).value * look.w / 100f, geo.sideMax).dp
 
@@ -215,9 +223,9 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
             Box(
                 Modifier
                     .height(h)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color.Black)
-                    .then(if (look.outline) Modifier.border(1.dp, accent, RoundedCornerShape(50)) else Modifier)
+                    .clip(shape)
+                    .background(capsuleColor)
+                    .then(if (look.outline) Modifier.border(1.dp, accent, shape) else Modifier)
                     .capsuleGestures(
                         onTap = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -247,11 +255,13 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
                 ) { ev ->
                     Row(Modifier.padding(horizontal = if (look.avoidStatusBar) 2.dp else 3.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.width(side), contentAlignment = Alignment.CenterStart) {
-                            Tile(ev, if (look.avoidStatusBar) { if (ev.kind == Kind.MEDIA) h - 4.dp else minOf(h - 6.dp, 20.dp) } else h - 6.dp, accentOf(ev), look.nothingStyle, look.avoidStatusBar, side)
+                            Tile(ev, if (look.avoidStatusBar) { if (ev.kind == Kind.MEDIA) h - 4.dp else minOf(h - 6.dp, 20.dp) } else h - 6.dp, accentOf(ev), style == CapsuleStyle.NOTHING || style == CapsuleStyle.MINIMAL, look.avoidStatusBar, side, look.artShape, style)
                         }
                         Spacer(Modifier.width(gap))
                         Box(Modifier.width(side).padding(end = if (look.avoidStatusBar) 2.dp else 6.dp), contentAlignment = Alignment.CenterEnd) {
-                            if (look.avoidStatusBar) CompactIndicator(ev, look.nothingStyle) else RightSide(ev, accentOf(ev), look.nothingStyle)
+                            if (ev.kind == Kind.MEDIA) MediaIndicatorView(ev, look, side)
+                            else if (look.avoidStatusBar) CompactIndicator(ev, style == CapsuleStyle.NOTHING)
+                            else RightSide(ev, accentOf(ev), style == CapsuleStyle.NOTHING)
                         }
                     }
                 }
@@ -322,13 +332,17 @@ private fun Bracket(visible: Boolean, left: Boolean, h: Dp, onTap: () -> Unit) {
 private fun rememberBitmap(b: Bitmap?): ImageBitmap? = remember(b) { b?.asImageBitmap() }
 
 @Composable
-private fun Tile(e: CapsuleItem, size: Dp, accent: Color, nothing: Boolean = false, compact: Boolean = false, availableWidth: Dp = size) {
+private fun Tile(e: CapsuleItem, size: Dp, accent: Color, nothing: Boolean = false, compact: Boolean = false, availableWidth: Dp = size, artShape: ArtShape = ArtShape.AUTO, style: CapsuleStyle = CapsuleStyle.ONE_UI) {
     val img = rememberBitmap(e.icon)
     when (e.kind) {
         // Samsung: music gets a wide rounded tile of the album art
         Kind.MEDIA -> {
-            val artWidth = if (compact) minOf(size, availableWidth) else if (nothing) size else size * 1.8f
-            val box = Modifier.width(artWidth).height(size).clip(RoundedCornerShape(if (compact) minOf(artWidth, size) * 0.32f else size * 0.42f))
+            val square = artShape != ArtShape.AUTO || style != CapsuleStyle.ONE_UI
+            val artWidth = if (compact) minOf(size, availableWidth) else if (square || nothing) size else size * 1.8f
+            val artHeight = if (artShape == ArtShape.ROUND) minOf(size, artWidth) else size
+            val round = artShape == ArtShape.ROUND || (artShape == ArtShape.AUTO && style == CapsuleStyle.MINIMAL)
+            val artClip = if (round) CircleShape else RoundedCornerShape(if (artShape == ArtShape.SQUARE || style == CapsuleStyle.PIXEL) 5.dp else if (compact) minOf(artWidth, size) * 0.32f else size * 0.42f)
+            val box = Modifier.width(artWidth).height(artHeight).clip(artClip)
             if (img != null) Image(img, null, box, contentScale = ContentScale.Crop)
             else Box(box.background(accent))
         }
@@ -369,6 +383,28 @@ private fun EqBars(playing: Boolean, color: Color, height: Dp) {
             Box(Modifier.width(3.5.dp).height(height * (if (playing) f else 0.3f))
                 .clip(RoundedCornerShape(50)).background(color))
         }
+    }
+}
+
+/** The music indicator is independent of the capsule skin. */
+@Composable
+private fun MediaIndicatorView(e: CapsuleItem, look: Prefs.Look, side: Dp) {
+    val accent = accentOf(e)
+    val choice = if (look.mediaIndicator != MediaIndicator.AUTO) look.mediaIndicator else when (look.capsuleStyle) {
+        CapsuleStyle.ONE_UI -> if (look.avoidStatusBar) MediaIndicator.BARS else MediaIndicator.TITLE
+        CapsuleStyle.NOTHING -> MediaIndicator.DOTS
+        CapsuleStyle.PIXEL -> MediaIndicator.BARS
+        CapsuleStyle.MINIMAL -> MediaIndicator.PLAYBACK
+    }
+    when (choice) {
+        MediaIndicator.AUTO, MediaIndicator.TITLE -> if (look.avoidStatusBar || side < 35.dp)
+            Icon(if (e.playing) Icons.Filled.PlayArrow else Icons.Filled.Pause, if (e.playing) "Playing" else "Paused",
+                tint = Color.White, modifier = Modifier.size(17.dp))
+            else FadingText(e.title)
+        MediaIndicator.BARS -> EqBars(e.playing, if (look.capsuleStyle == CapsuleStyle.NOTHING) Color.White else accent, 15.dp)
+        MediaIndicator.DOTS -> NothingWave(e.playing, Modifier.width(if (look.avoidStatusBar) 18.dp else 29.dp).height(19.dp))
+        MediaIndicator.PLAYBACK -> Icon(if (e.playing) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+            if (e.playing) "Playing" else "Paused", tint = Color.White, modifier = Modifier.size(18.dp))
     }
 }
 
@@ -442,7 +478,7 @@ private fun FadingText(text: String) {
 
 /** Music card that drops out of the capsule: Samsung's One UI player. */
 @Composable
-private fun MediaCard(e: CapsuleItem, accent: Color, nothing: Boolean = false) {
+private fun MediaCard(e: CapsuleItem, accent: Color, playerStyle: PlayerStyle = PlayerStyle.ONE_UI) {
     val img = rememberBitmap(e.icon)
     val ctx = LocalContext.current
     val c = e.media
@@ -480,7 +516,7 @@ private fun MediaCard(e: CapsuleItem, accent: Color, nothing: Boolean = false) {
             },
             onOutput = { CapsuleService.cardKey.value = null; openOutputSwitcher(ctx) },
             onOpen = { CapsuleService.cardKey.value = null; open(ctx, e) },
-            nothing = nothing,
+            style = playerStyle,
         )
     }
 }

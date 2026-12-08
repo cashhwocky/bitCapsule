@@ -75,9 +75,10 @@ internal fun NothingDigits(value: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun NothingButton(icon: ImageVector, label: String, filled: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+private fun NothingButton(icon: ImageVector, label: String, filled: Boolean = false, enabled: Boolean = true,
+    fill: Color = Color.White, background: Color = Color(0xFF212121), onClick: () -> Unit) {
     Box(Modifier.size(44.dp).clip(CircleShape)
-        .background(if (filled) Color.White else Color(0xFF212121))
+        .background(if (filled) fill else background)
         .clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(icon, label, tint = if (filled) Color.Black else Color.White.copy(alpha = if (enabled) 1f else .35f),
             modifier = Modifier.size(22.dp))
@@ -89,24 +90,34 @@ internal fun NothingPlayer(
     art: ImageBitmap?, title: String, artist: String, playing: Boolean,
     positionMs: Long, durationMs: Long, deviceName: String, liked: Boolean, likeSupported: Boolean,
     onSeek: (Long) -> Unit, onPrev: () -> Unit, onToggle: () -> Unit, onNext: () -> Unit,
-    onLike: () -> Unit, onOutput: () -> Unit, onOpen: () -> Unit, onTouch: () -> Unit
+    onLike: () -> Unit, onOutput: () -> Unit, onOpen: () -> Unit, onTouch: () -> Unit,
+    style: PlayerStyle = PlayerStyle.NOTHING, accent: Color = Color.White
 ) {
-    SamsungCard(null, Color.White, nothing = true) {
+    val pixel = style == PlayerStyle.PIXEL
+    val glass = style == PlayerStyle.GLASS
+    val primary = if (pixel) Color(0xFFC2D7FF) else Color.White
+    val secondary = if (pixel) Color(0xFFB9C5D9) else Color(0xFFAAAAAA)
+    val controlBg = if (pixel) Color(0xFF35445D) else if (glass) Color.White.copy(alpha = .17f) else Color(0xFF212121)
+    val cardArt = if (glass) art else null
+    val cardAccent = if (pixel) Color(0xFF4A6593) else accent
+    SamsungCard(cardArt, cardAccent, nothing = style == PlayerStyle.NOTHING) {
         Column {
-            Text("NOW PLAYING", color = Color(0xFFAAAAAA), fontSize = 10.sp, letterSpacing = 2.sp)
+            Text(if (pixel) "Media controls" else if (glass) deviceName else "NOW PLAYING",
+                color = secondary, fontSize = if (pixel) 13.sp else 10.sp, letterSpacing = if (pixel) 0.sp else 2.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable(onClick = onOpen)) {
-                Box(Modifier.size(46.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFF222222)),
+                Box(Modifier.size(if (pixel || glass) 64.dp else 46.dp).clip(RoundedCornerShape(if (pixel) 18.dp else 9.dp)).background(Color(0xFF222222)),
                     contentAlignment = Alignment.Center) {
                     if (art != null) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     else Icon(Icons.Filled.PlayArrow, null, tint = Color.White)
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                    Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp,
+                    Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = if (pixel || glass) 18.sp else 16.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(artist, color = Color(0xFFAAAAAA), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(artist, color = secondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                NothingWave(playing, Modifier.size(30.dp, 24.dp))
+                if (style == PlayerStyle.NOTHING) NothingWave(playing, Modifier.size(30.dp, 24.dp))
             }
             val canSeek = durationMs > 0
             var drag by remember(title, durationMs) { mutableStateOf<Float?>(null) }
@@ -114,7 +125,7 @@ internal fun NothingPlayer(
             Slider(value = drag ?: current, enabled = canSeek,
                 onValueChange = { drag = it; onTouch() },
                 onValueChangeFinished = { drag?.let { onSeek((it * durationMs).toLong()) }; drag = null },
-                colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White,
+                colors = SliderDefaults.colors(thumbColor = primary, activeTrackColor = primary,
                     inactiveTrackColor = Color(0xFF383838)), modifier = Modifier.fillMaxWidth())
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(samsungTime(drag?.let { (it * durationMs).toLong() } ?: positionMs), color = Color(0xFFAAAAAA), fontSize = 11.sp)
@@ -122,11 +133,11 @@ internal fun NothingPlayer(
             }
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {
-                NothingButton(if (liked) Icons.Filled.Check else Icons.Filled.Add, if (liked) "Liked" else "Like", enabled = likeSupported) { onTouch(); onLike() }
-                NothingButton(Icons.Filled.SkipPrevious, "Previous") { onTouch(); onPrev() }
-                NothingButton(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (playing) "Pause" else "Play", filled = true) { onTouch(); onToggle() }
-                NothingButton(Icons.Filled.SkipNext, "Next") { onTouch(); onNext() }
-                NothingButton(Icons.Filled.SpeakerGroup, "Audio output") { onTouch(); onOutput() }
+                NothingButton(if (liked) Icons.Filled.Check else Icons.Filled.Add, if (liked) "Liked" else "Like", enabled = likeSupported, background = controlBg) { onTouch(); onLike() }
+                NothingButton(Icons.Filled.SkipPrevious, "Previous", background = controlBg) { onTouch(); onPrev() }
+                NothingButton(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (playing) "Pause" else "Play", filled = true, fill = primary) { onTouch(); onToggle() }
+                NothingButton(Icons.Filled.SkipNext, "Next", background = controlBg) { onTouch(); onNext() }
+                NothingButton(Icons.Filled.SpeakerGroup, "Audio output", background = controlBg) { onTouch(); onOutput() }
             }
             Text(deviceName, color = Color(0xFFAAAAAA), fontSize = 11.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,

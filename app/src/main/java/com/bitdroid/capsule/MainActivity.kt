@@ -30,6 +30,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.MaterialTheme
@@ -145,6 +147,34 @@ private fun Home() {
             }
 
             Card {
+                Text("Appearance", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                Text("Mix and match independently. Changes apply immediately.", fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                StylePicker("Minimized capsule", look.capsuleStyle, CapsuleStyle.entries, { it.label }) {
+                    Prefs.setLook(ctx, look.copy(capsuleStyle = it))
+                }
+                StylePicker("Expanded player", look.playerStyle, PlayerStyle.entries, { it.label }) {
+                    Prefs.setLook(ctx, look.copy(playerStyle = it))
+                }
+                StylePicker("Music indicator", look.mediaIndicator, MediaIndicator.entries, { it.label }) {
+                    Prefs.setLook(ctx, look.copy(mediaIndicator = it))
+                }
+                Text("Song title uses the compact playback indicator when there isn't enough space.",
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                StylePicker("Album artwork shape", look.artShape, ArtShape.entries, { it.label }) {
+                    Prefs.setLook(ctx, look.copy(artShape = it))
+                }
+                Toggle("Colored outline (no glow)", look.outline) { Prefs.setLook(ctx, look.copy(outline = it)) }
+                if (look.outline) StylePicker("Outline color", look.outlineTone, OutlineTone.entries, { it.label }) {
+                    Prefs.setLook(ctx, look.copy(outlineTone = it))
+                }
+                FilledTonalButton(onClick = {
+                    Prefs.setLook(ctx, look.copy(capsuleStyle = CapsuleStyle.ONE_UI, playerStyle = PlayerStyle.ONE_UI,
+                        mediaIndicator = MediaIndicator.AUTO, artShape = ArtShape.AUTO, outlineTone = OutlineTone.APP, outline = false))
+                }, modifier = Modifier.padding(top = 10.dp)) { Text("Reset appearance") }
+            }
+
+            Card {
                 Text("Size & position", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
                 Stepper("Width", look.w, 50, 160, 5, "%", 75) { Prefs.setLook(ctx, look.copy(w = it)) }
                 Stepper("Height", look.h, 80, 140, 5, "%", 105) { Prefs.setLook(ctx, look.copy(h = it)) }
@@ -153,10 +183,6 @@ private fun Home() {
                 Toggle("Avoid status bar icons", look.avoidStatusBar) { Prefs.setLook(ctx, look.copy(avoidStatusBar = it)) }
                 Text("Keeps the capsule centered on the camera, using smaller activity indicators to reduce icon overlap. Very crowded status bars may still overlap.",
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Toggle("Nothing Island style", look.nothingStyle) { Prefs.setLook(ctx, look.copy(nothingStyle = it)) }
-                Text("Monochrome capsule, dot-matrix timers and minimal music controls. Turn off to restore the original style.",
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Toggle("App-color outline (no glow)", look.outline) { Prefs.setLook(ctx, look.copy(outline = it)) }
                 Toggle("Flip between activities by itself", look.autoFlip) { Prefs.setLook(ctx, look.copy(autoFlip = it)) }
                 Toggle("Hide in landscape", look.hideInLandscape) { Prefs.setLook(ctx, look.copy(hideInLandscape = it)) }
             }
@@ -241,5 +267,25 @@ private fun Toggle(name: String, on: Boolean, set: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(name, Modifier.weight(1f))
         Switch(on, set)
+    }
+}
+
+@Composable
+private fun <T> StylePicker(title: String, selected: T, options: List<T>, label: (T) -> String, set: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        Text(title, fontWeight = FontWeight.Medium)
+        Box {
+            FilledTonalButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(label(selected), Modifier.weight(1f))
+                Text("▾")
+            }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                options.forEach { option ->
+                    DropdownMenuItem(text = { Text(label(option) + if (option == selected) "  ✓" else "") },
+                        onClick = { open = false; set(option) })
+                }
+            }
+        }
     }
 }

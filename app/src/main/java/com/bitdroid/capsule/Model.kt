@@ -52,6 +52,25 @@ object CapsuleState {
     //   (it used to start from an empty list, which closed the music card on the first tap)
 }
 
+/** Independent appearance presets; use names, not ordinal indexes, in storage. */
+enum class CapsuleStyle(val label: String) {
+    ONE_UI("One UI"), NOTHING("Nothing"), PIXEL("Pixel"), MINIMAL("Minimal")
+}
+enum class PlayerStyle(val label: String) {
+    ONE_UI("One UI"), NOTHING("Nothing"), PIXEL("Pixel"), GLASS("Album glass")
+}
+enum class MediaIndicator(val label: String) {
+    AUTO("Match capsule style"), TITLE("Song title"), BARS("Equalizer bars"), DOTS("Dot matrix"), PLAYBACK("Play / pause")
+}
+enum class ArtShape(val label: String) {
+    AUTO("Match capsule style"), ROUND("Circle"), SQUARE("Rounded square")
+}
+enum class OutlineTone(val label: String) {
+    APP("App / album color"), WHITE("White"), RED("Red")
+}
+private inline fun <reified T : Enum<T>> preferenceEnum(value: String?, fallback: T): T =
+    enumValues<T>().firstOrNull { it.name == value } ?: fallback
+
 /** The settings page's choices, live. */
 object Prefs {
     private const val FILE = "capsule"
@@ -62,8 +81,12 @@ object Prefs {
         val autoFlip: Boolean = true,
         val outline: Boolean = false,
         val hideInLandscape: Boolean = true,
-        val nothingStyle: Boolean = false,
+        val capsuleStyle: CapsuleStyle = CapsuleStyle.ONE_UI,
         val avoidStatusBar: Boolean = true,
+        val playerStyle: PlayerStyle = PlayerStyle.ONE_UI,
+        val mediaIndicator: MediaIndicator = MediaIndicator.AUTO,
+        val artShape: ArtShape = ArtShape.AUTO,
+        val outlineTone: OutlineTone = OutlineTone.APP,
     )
 
     val look = MutableStateFlow(Look())
@@ -73,7 +96,13 @@ object Prefs {
         val p = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         look.value = Look(
             p.getInt("w", 75), p.getInt("h", 105), p.getInt("x", 0), p.getInt("y", 0),
-            p.getBoolean("autoFlip", true), p.getBoolean("outline2", false), p.getBoolean("hideLand", true), p.getBoolean("nothingStyle", false), p.getBoolean("avoidStatusBar", true),
+            p.getBoolean("autoFlip", true), p.getBoolean("outline2", false), p.getBoolean("hideLand", true),
+            preferenceEnum(p.getString("capsuleStyle", null), if (p.getBoolean("nothingStyle", false)) CapsuleStyle.NOTHING else CapsuleStyle.ONE_UI),
+            p.getBoolean("avoidStatusBar", true),
+            preferenceEnum(p.getString("playerStyle", null), if (p.getBoolean("nothingStyle", false)) PlayerStyle.NOTHING else PlayerStyle.ONE_UI),
+            preferenceEnum(p.getString("mediaIndicator", null), MediaIndicator.AUTO),
+            preferenceEnum(p.getString("artShape", null), ArtShape.AUTO),
+            preferenceEnum(p.getString("outlineTone", null), OutlineTone.APP),
         )
         shows.value = Kind.entries.associateWith { p.getBoolean("show_" + it.name, true) }
     }
@@ -83,7 +112,10 @@ object Prefs {
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putInt("w", l.w).putInt("h", l.h).putInt("x", l.x).putInt("y", l.y)
             .putBoolean("autoFlip", l.autoFlip).putBoolean("outline2", l.outline)
-            .putBoolean("hideLand", l.hideInLandscape).putBoolean("nothingStyle", l.nothingStyle)
+            .putBoolean("hideLand", l.hideInLandscape)
+            .putString("capsuleStyle", l.capsuleStyle.name).putString("playerStyle", l.playerStyle.name)
+            .putString("mediaIndicator", l.mediaIndicator.name).putString("artShape", l.artShape.name)
+            .putString("outlineTone", l.outlineTone.name)
             .putBoolean("avoidStatusBar", l.avoidStatusBar).apply()
     }
 
