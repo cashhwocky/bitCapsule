@@ -115,6 +115,12 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
         lifecycleScope.launch { Prefs.look.collect { geoState.value = geo(); place() } }
         lifecycleScope.launch { shown.collect { place() } }
         lifecycleScope.launch { cardKey.collect { if (it != null) openCard() else closeCard() } }
+        lifecycleScope.launch {
+            CapsuleState.items.collect { items ->
+                val key = cardKey.value
+                if (key != null && items.none { it.key == key }) cardKey.value = null
+            }
+        }
     }
 
     fun place() {
@@ -200,9 +206,29 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
         }
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val pkg = event.packageName?.toString() ?: return
-            if (pkg != "com.android.systemui" && pkg != packageName &&
-                active?.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) {
+            val cls = event.className?.toString().orEmpty()
+            // Window enumeration may be unavailable without screen-content access.
+            // Activity transition events still carry the package/class; no node content needed.
+            val activity = if (cls.isNotBlank()) runCatching {
+                packageManager.getActivityInfo(android.content.ComponentName(pkg, cls), 0)
+            }.isSuccess else false
+            val appWindow = active?.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+            val home = runCatching {
+                packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+                    android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+            }.getOrNull()
+            if (pkg == "com.android.systemui") {
+                if (cls.contains("Recents", true) || cls.contains("Overview", true)) {
+                    CapsuleState.foreground.value = ""
+                    cardKey.value = null
+                }
+                return
+            }
+            if (activity || (home != null && pkg == home) || (appWindow && event.isFullScreen)) {
                 CapsuleState.foreground.value = pkg
+                shadeOpen.value = false
+                val media = CapsuleState.fromNotifications.value.firstOrNull { it.kind == Kind.MEDIA }
+                if (media?.pkg == pkg && cardKey.value == media.key) cardKey.value = null
             }
         }
     }

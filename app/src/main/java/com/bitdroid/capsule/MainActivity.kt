@@ -150,6 +150,9 @@ private fun Home() {
                 Stepper("Height", look.h, 80, 140, 5, "%", 105) { Prefs.setLook(ctx, look.copy(h = it)) }
                 Stepper("Horizontal offset", look.x, -400, 400, 5, "dp10", 0) { Prefs.setLook(ctx, look.copy(x = it)) }
                 Stepper("Vertical offset", look.y, -300, 300, 5, "dp10", 0) { Prefs.setLook(ctx, look.copy(y = it)) }
+                Toggle("Nothing Island style", look.nothingStyle) { Prefs.setLook(ctx, look.copy(nothingStyle = it)) }
+                Text("Monochrome capsule, dot-matrix timers and minimal music controls. Turn off to restore the original style.",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Toggle("App-color outline", look.outline) { Prefs.setLook(ctx, look.copy(outline = it)) }
                 Toggle("Flip between activities by itself", look.autoFlip) { Prefs.setLook(ctx, look.copy(autoFlip = it)) }
                 Toggle("Hide in landscape", look.hideInLandscape) { Prefs.setLook(ctx, look.copy(hideInLandscape = it)) }

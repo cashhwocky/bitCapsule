@@ -153,10 +153,11 @@ private fun SideEffectShown(shown: Boolean) {
 fun CardOverlay(state: androidx.compose.animation.core.MutableTransitionState<Boolean>) = OverlayTheme {
     val items by CapsuleState.items.collectAsState()
     val key by CapsuleService.cardKey.collectAsState()
-    val e = items.firstOrNull { it.key == key } ?: items.firstOrNull { it.kind == Kind.MEDIA }
+    val look by Prefs.look.collectAsState()
+    val e = items.firstOrNull { it.key == key }
     // the song really went away (not just a blip while the list updates): close the card
     LaunchedEffect(e == null) { if (e == null) { delay(600); CapsuleService.cardKey.value = null } }
-    val accent = e?.let { accentOf(it) } ?: Color(0xFF1A73E8)
+    val accent = if (look.nothingStyle) Color.White else e?.let { accentOf(it) } ?: Color(0xFF1A73E8)
     AnimatedVisibility(
         visibleState = state,
         enter = fadeIn(tween(160)) + scaleIn(spring(dampingRatio = 0.7f, stiffness = 420f), initialScale = 0.6f,
@@ -164,7 +165,7 @@ fun CardOverlay(state: androidx.compose.animation.core.MutableTransitionState<Bo
         exit = fadeOut(tween(120)) + scaleOut(tween(160), targetScale = 0.6f,
             transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)),
     ) {
-        if (e != null) { if (e.kind == Kind.MEDIA) MediaCard(e, accent) else InfoCard(e, accent) }
+        if (e != null) { if (e.kind == Kind.MEDIA) MediaCard(e, accent, look.nothingStyle) else InfoCard(e, accent, look.nothingStyle) }
     }
 }
 
@@ -195,7 +196,7 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
         if (n > 1 && look.autoFlip && !expanded) { delay(6000); dir = 1; idx = (idx + 1).mod(n) }
     }
 
-    val accent by animateColorAsState(accentOf(e), tween(380), label = "accent")
+    val accent by animateColorAsState(if (look.nothingStyle) Color.White else accentOf(e), tween(380), label = "accent")
     val gap = geo.gap.dp
     val side = minOf(wantedSide(e).value * look.w / 100f, geo.sideMax).dp
 
@@ -239,11 +240,11 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
                 ) { ev ->
                     Row(Modifier.padding(horizontal = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.width(side), contentAlignment = Alignment.CenterStart) {
-                            Tile(ev, h - 6.dp, accentOf(ev))
+                            Tile(ev, h - 6.dp, accentOf(ev), look.nothingStyle)
                         }
                         Spacer(Modifier.width(gap))
                         Box(Modifier.width(side).padding(end = 6.dp), contentAlignment = Alignment.CenterEnd) {
-                            RightSide(ev, accentOf(ev))
+                            RightSide(ev, accentOf(ev), look.nothingStyle)
                         }
                     }
                 }
@@ -314,12 +315,12 @@ private fun Bracket(visible: Boolean, left: Boolean, h: Dp, onTap: () -> Unit) {
 private fun rememberBitmap(b: Bitmap?): ImageBitmap? = remember(b) { b?.asImageBitmap() }
 
 @Composable
-private fun Tile(e: CapsuleItem, size: Dp, accent: Color) {
+private fun Tile(e: CapsuleItem, size: Dp, accent: Color, nothing: Boolean = false) {
     val img = rememberBitmap(e.icon)
     when (e.kind) {
         // Samsung: music gets a wide rounded tile of the album art
         Kind.MEDIA -> {
-            val box = Modifier.width(size * 1.8f).height(size).clip(RoundedCornerShape(size * 0.42f))
+            val box = Modifier.width(if (nothing) size else size * 1.8f).height(size).clip(RoundedCornerShape(size * 0.42f))
             if (img != null) Image(img, null, box, contentScale = ContentScale.Crop)
             else Box(box.background(accent))
         }
@@ -329,7 +330,7 @@ private fun Tile(e: CapsuleItem, size: Dp, accent: Color) {
             else Box(box.background(accent))
         }
         // Samsung: a solid square in the app's color with a light glyph (stopwatch blue, recorder red)
-        else -> Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.32f)).background(accent),
+        else -> Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.32f)).background(if (nothing) Color(0xFF242424) else accent),
             contentAlignment = Alignment.Center) {
             Icon(
                 when (e.kind) {
@@ -364,13 +365,14 @@ private fun EqBars(playing: Boolean, color: Color, height: Dp) {
 }
 
 @Composable
-private fun RightSide(e: CapsuleItem, accent: Color) {
+private fun RightSide(e: CapsuleItem, accent: Color, nothing: Boolean = false) {
     when {
+        e.kind == Kind.MEDIA && nothing -> NothingWave(e.playing, Modifier.width(29.dp).height(19.dp))
         e.kind == Kind.MEDIA -> FadingText(e.title)
         e.chronoBase > 0 -> {
             val now = ticking()
             val ms = if (e.countDown) e.chronoBase - now else now - e.chronoBase
-            Label(fmtClock(ms), Color.White)
+            if (nothing) NothingDigits(fmtClock(ms), Modifier.width(54.dp).height(17.dp)) else Label(fmtClock(ms), Color.White)
         }
         e.kind == Kind.PROGRESS && e.progress >= 0 -> Label("${e.progress}%", Color.White)
         e.kind == Kind.CHARGING -> Label(e.title, Color.White)
@@ -413,7 +415,7 @@ private fun FadingText(text: String) {
 
 /** Music card that drops out of the capsule: Samsung's One UI player. */
 @Composable
-private fun MediaCard(e: CapsuleItem, accent: Color) {
+private fun MediaCard(e: CapsuleItem, accent: Color, nothing: Boolean = false) {
     val img = rememberBitmap(e.icon)
     val ctx = LocalContext.current
     val c = e.media
@@ -451,6 +453,7 @@ private fun MediaCard(e: CapsuleItem, accent: Color) {
             },
             onOutput = { CapsuleService.cardKey.value = null; openOutputSwitcher(ctx) },
             onOpen = { CapsuleService.cardKey.value = null; open(ctx, e) },
+            nothing = nothing,
         )
     }
 }
@@ -460,10 +463,10 @@ private fun MediaCard(e: CapsuleItem, accent: Color) {
  * charging. Tap anywhere on it to open the app.
  */
 @Composable
-private fun InfoCard(e: CapsuleItem, accent: Color) {
+private fun InfoCard(e: CapsuleItem, accent: Color, nothing: Boolean = false) {
     val ctx = LocalContext.current
     val img = rememberBitmap(e.icon)
-    SamsungCard(null, accent, Modifier.padding(top = 8.dp)) { Column(
+    SamsungCard(null, accent, Modifier.padding(top = 8.dp), nothing = nothing) { Column(
         Modifier
             .fillMaxWidth()
             .combinedClickable(
@@ -472,7 +475,7 @@ private fun InfoCard(e: CapsuleItem, accent: Color) {
             ),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(52.dp)) { Tile(e, 52.dp, accent) }
+            Box(Modifier.size(52.dp)) { Tile(e, 52.dp, accent, nothing) }
             Column(Modifier.padding(start = 14.dp).weight(1f)) {
                 val head = when (e.kind) {
                     Kind.PROGRESS, Kind.OTHER -> e.text.ifBlank { e.appName }
@@ -498,7 +501,8 @@ private fun InfoCard(e: CapsuleItem, accent: Color) {
             e.chronoBase > 0 -> {
                 val now = ticking()
                 val ms = if (e.countDown) e.chronoBase - now else now - e.chronoBase
-                Text(fmtClock(ms), color = accent, fontSize = 40.sp, fontWeight = FontWeight.Bold,
+                if (nothing) NothingDigits(fmtClock(ms), Modifier.padding(top = 12.dp).fillMaxWidth().height(42.dp))
+                else Text(fmtClock(ms), color = accent, fontSize = 40.sp, fontWeight = FontWeight.Bold,
                     style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                     modifier = Modifier.padding(top = 12.dp))
             }

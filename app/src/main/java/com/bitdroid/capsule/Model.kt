@@ -62,6 +62,7 @@ object Prefs {
         val autoFlip: Boolean = true,
         val outline: Boolean = false,
         val hideInLandscape: Boolean = true,
+        val nothingStyle: Boolean = false,
     )
 
     val look = MutableStateFlow(Look())
@@ -71,7 +72,7 @@ object Prefs {
         val p = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         look.value = Look(
             p.getInt("w", 75), p.getInt("h", 105), p.getInt("x", 0), p.getInt("y", 0),
-            p.getBoolean("autoFlip", true), p.getBoolean("outline2", false), p.getBoolean("hideLand", true),
+            p.getBoolean("autoFlip", true), p.getBoolean("outline2", false), p.getBoolean("hideLand", true), p.getBoolean("nothingStyle", false),
         )
         shows.value = Kind.entries.associateWith { p.getBoolean("show_" + it.name, true) }
     }
@@ -81,7 +82,7 @@ object Prefs {
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putInt("w", l.w).putInt("h", l.h).putInt("x", l.x).putInt("y", l.y)
             .putBoolean("autoFlip", l.autoFlip).putBoolean("outline2", l.outline)
-            .putBoolean("hideLand", l.hideInLandscape).apply()
+            .putBoolean("hideLand", l.hideInLandscape).putBoolean("nothingStyle", l.nothingStyle).apply()
     }
 
     fun setShow(ctx: Context, k: Kind, on: Boolean) {

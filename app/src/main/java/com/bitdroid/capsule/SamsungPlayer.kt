@@ -81,8 +81,13 @@ fun samsungCardWidth(): Dp = (LocalConfiguration.current.screenWidthDp - 24).coe
 
 /** Samsung card container: rounded dark card, the art blurred behind (or the item's color). */
 @Composable
-fun SamsungCard(art: ImageBitmap?, accent: Color, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun SamsungCard(art: ImageBitmap?, accent: Color, modifier: Modifier = Modifier, nothing: Boolean = false, content: @Composable () -> Unit) {
     val shape = RoundedCornerShape(30.dp)
+    if (nothing) {
+        Box(modifier.width(samsungCardWidth()).clip(shape).background(Color.Black)
+            .border(1.dp, Color(0xFF393939), shape).padding(18.dp)) { content() }
+        return
+    }
     Box(modifier.width(samsungCardWidth()).clip(shape).background(Color(0xFF141218))) {
         if (art != null) {
             Image(
@@ -122,7 +127,13 @@ fun SamsungPlayer(
     onOutput: () -> Unit,
     onOpen: () -> Unit,
     onTouch: () -> Unit = {},
+    nothing: Boolean = false,
 ) {
+    if (nothing) {
+        NothingPlayer(art, title, artist, playing, positionMs, durationMs, deviceName,
+            liked, likeSupported, onSeek, onPrev, onToggle, onNext, onLike, onOutput, onOpen, onTouch)
+        return
+    }
     SamsungCard(art, accent) {
         Column {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
