@@ -63,6 +63,7 @@ object Prefs {
         val outline: Boolean = false,
         val hideInLandscape: Boolean = true,
         val nothingStyle: Boolean = false,
+        val avoidStatusBar: Boolean = true,
     )
 
     val look = MutableStateFlow(Look())
@@ -72,7 +73,7 @@ object Prefs {
         val p = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         look.value = Look(
             p.getInt("w", 75), p.getInt("h", 105), p.getInt("x", 0), p.getInt("y", 0),
-            p.getBoolean("autoFlip", true), p.getBoolean("outline2", false), p.getBoolean("hideLand", true), p.getBoolean("nothingStyle", false),
+            p.getBoolean("autoFlip", true), p.getBoolean("outline2", false), p.getBoolean("hideLand", true), p.getBoolean("nothingStyle", false), p.getBoolean("avoidStatusBar", true),
         )
         shows.value = Kind.entries.associateWith { p.getBoolean("show_" + it.name, true) }
     }
@@ -82,7 +83,8 @@ object Prefs {
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
             .putInt("w", l.w).putInt("h", l.h).putInt("x", l.x).putInt("y", l.y)
             .putBoolean("autoFlip", l.autoFlip).putBoolean("outline2", l.outline)
-            .putBoolean("hideLand", l.hideInLandscape).putBoolean("nothingStyle", l.nothingStyle).apply()
+            .putBoolean("hideLand", l.hideInLandscape).putBoolean("nothingStyle", l.nothingStyle)
+            .putBoolean("avoidStatusBar", l.avoidStatusBar).apply()
     }
 
     fun setShow(ctx: Context, k: Kind, on: Boolean) {
@@ -107,7 +109,7 @@ data class Geo(val camDp: Float, val h: Float, val top: Float, val gap: Float, v
             val camCenterY = cut?.exactCenterY()?.div(density) ?: (12f + camDp / 2)
             val h = (camDp + 6f).coerceIn(28f, 36f) * look.h / 100f
             val top = (camCenterY - h / 2).coerceAtLeast(0f)
-            val gap = camDp + 4f
+            val gap = if (look.avoidStatusBar) 8f else camDp + 4f
             val sideMax = SIDE_MAX * look.w / 100f
             val winW = sideMax * 2 + gap + BRACKET * 2 + 6f + 4f
             val winH = top + h + 4f
