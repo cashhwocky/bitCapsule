@@ -93,6 +93,7 @@ object Prefs {
         val outlineTone: OutlineTone = OutlineTone.APP,
         val islandShape: IslandShape = IslandShape.MATCH,
         val idleNotch: Boolean = true,
+        val ringDiameter: Int = 26, // outer visual diameter in dp, independent of the OEM safe-inset bounds
     ) {
         val isNotch: Boolean get() = islandShape == IslandShape.NOTCH
         val isRing: Boolean get() = islandShape == IslandShape.RING
@@ -114,6 +115,7 @@ object Prefs {
             preferenceEnum(p.getString("outlineTone", null), OutlineTone.APP),
             preferenceEnum(p.getString("islandShape", null)?.let { if (it == "CUTE") "RING" else it }, IslandShape.MATCH),
             p.getBoolean("idleNotch", true),
+            p.getInt("ringDiameter", 26).coerceIn(18, 36),
         )
         shows.value = Kind.entries.associateWith { p.getBoolean("show_" + it.name, true) }
     }
@@ -128,7 +130,7 @@ object Prefs {
             .putString("mediaIndicator", l.mediaIndicator.name).putString("artShape", l.artShape.name)
             .putString("outlineTone", l.outlineTone.name)
             .putString("islandShape", l.islandShape.name).putBoolean("idleNotch", l.idleNotch)
-            .putBoolean("avoidStatusBar", l.avoidStatusBar).apply()
+            .putBoolean("avoidStatusBar", l.avoidStatusBar).putInt("ringDiameter", l.ringDiameter).apply()
     }
 
     fun setShow(ctx: Context, k: Kind, on: Boolean) {
@@ -152,10 +154,13 @@ data class Geo(val camDp: Float, val h: Float, val top: Float, val gap: Float, v
             val camDp = (cut?.let { minOf(it.width(), it.height()) }?.div(density)) ?: 26f
             val camCenterY = cut?.exactCenterY()?.div(density) ?: (12f + camDp / 2)
             if (look.isRing) {
-                val diameter = (cut?.let { maxOf(it.width(), it.height()) / density } ?: camDp) + 8f
+                // Android's DisplayCutout rectangle can include the entire reserved status-bar
+                // region. Use its center, not its width/height, for the optical ring.
+                val diameter = look.ringDiameter.coerceIn(18, 36).toFloat()
+                val touchDiameter = maxOf(36f, diameter)
                 val top = (camCenterY - diameter / 2f).coerceAtLeast(0f)
                 val camX = cut?.exactCenterX()?.div(density) ?: (screenW / density / 2f)
-                return Geo(camDp, diameter, top, camDp, 0f, diameter, top + diameter, camX)
+                return Geo(camDp, diameter, top, camDp, 0f, touchDiameter, touchDiameter, camX)
             }
             val h = (camDp + 6f).coerceIn(28f, 36f) * look.h / 100f
             val top = (camCenterY - h / 2).coerceAtLeast(0f)

@@ -129,7 +129,7 @@ fun CapsuleOverlay(geo: Geo) = OverlayTheme {
     androidx.compose.runtime.SideEffect { if (items.isNotEmpty()) lastItems = items }
     val displayedItems = items.ifEmpty { lastItems }
 
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize(), contentAlignment = if (look.isRing) Alignment.Center else Alignment.TopCenter) {
         // Decorative idle shell is never interactive: shown still tracks active items only.
         if (look.isNotch && look.idleNotch && !hidden) {
             Box(Modifier.width(notchWidth(geo, look)).height((geo.top + geo.h).dp)
@@ -225,7 +225,7 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
             OutlineTone.WHITE -> Color.White
             OutlineTone.RED -> Color(0xFFE51C27)
         }
-        CameraRing(e, h, ringColor, Modifier.capsuleGestures(
+        CameraRing(e, h, geo.winW.dp, ringColor, Modifier.capsuleGestures(
             onTap = {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 val justClosed = System.currentTimeMillis() - CapsuleService.cardClosedAt < 350
@@ -306,7 +306,7 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
 
 /** Only the arc is painted. The actual camera and all surrounding pixels remain transparent. */
 @Composable
-private fun CameraRing(e: CapsuleItem, diameter: Dp, accent: Color, gesture: Modifier) {
+private fun CameraRing(e: CapsuleItem, diameter: Dp, touchDiameter: Dp, accent: Color, gesture: Modifier) {
     var fraction by remember(e.key, e.media) { mutableStateOf(if (e.progress >= 0) e.progress / 100f else -1f) }
     LaunchedEffect(e.key, e.media, e.progress, e.playing) {
         while (true) {
@@ -325,12 +325,12 @@ private fun CameraRing(e: CapsuleItem, diameter: Dp, accent: Color, gesture: Mod
     }
     val target = if (fraction < 0f) 1f else fraction
     val progress by androidx.compose.animation.core.animateFloatAsState(target, tween(220), label = "ring progress")
-    Canvas(Modifier.size(diameter).then(gesture)) {
-        val stroke = 2.dp.toPx()
-        val radius = size.minDimension / 2f - stroke / 2f - 1.dp.toPx()
+    Canvas(Modifier.size(touchDiameter).then(gesture)) {
+        val stroke = 1.7.dp.toPx()
+        val radius = (diameter.toPx().coerceAtMost(size.minDimension) - stroke) / 2f
         val top = Offset(center.x - radius, center.y - radius)
         val bounds = Size(radius * 2, radius * 2)
-        drawCircle(accent.copy(alpha = 0.22f), radius, style = Stroke(stroke))
+        drawCircle(accent.copy(alpha = 0.32f), radius, style = Stroke(stroke))
         if (progress > 0f) drawArc(accent, -90f, progress * 360f, false, topLeft = top,
             size = bounds, style = Stroke(stroke, cap = StrokeCap.Round))
     }

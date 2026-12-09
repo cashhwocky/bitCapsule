@@ -302,7 +302,7 @@ private fun Home() {
                 FilledTonalButton(onClick = {
                     Prefs.setLook(ctx, look.copy(capsuleStyle = CapsuleStyle.ONE_UI, playerStyle = PlayerStyle.ONE_UI,
                         mediaIndicator = MediaIndicator.AUTO, artShape = ArtShape.AUTO, outlineTone = OutlineTone.APP, outline = false,
-                        islandShape = IslandShape.MATCH, idleNotch = true))
+                        islandShape = IslandShape.MATCH, idleNotch = true, ringDiameter = 26))
                 }, modifier = Modifier.padding(top = 10.dp)) { Text("Reset appearance") }
             }
 
@@ -320,7 +320,10 @@ private fun Home() {
                 if (!look.isRing) {
                     Stepper("Width", look.w, 50, 160, 5, "%", 75) { Prefs.setLook(ctx, look.copy(w = it)) }
                     Stepper("Height", look.h, 80, 140, 5, "%", 105) { Prefs.setLook(ctx, look.copy(h = it)) }
-                } else Text("Ring fits the actual camera cutout automatically.", fontSize = 13.sp)
+                } else {
+                    Text("Ring size is independent of the capsule and the status-bar cutout.", fontSize = 13.sp)
+                    Stepper("Ring diameter", look.ringDiameter, 18, 36, 1, " dp", 26) { Prefs.setLook(ctx, look.copy(ringDiameter = it)) }
+                }
                 Stepper("Horizontal offset", look.x, -400, 400, 5, "dp10", 0) { Prefs.setLook(ctx, look.copy(x = it)) }
                 if (!look.isNotch) Stepper("Vertical offset", look.y, -300, 300, 5, "dp10", 0) { Prefs.setLook(ctx, look.copy(y = it)) }
             }

@@ -155,9 +155,9 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
             val look = Prefs.look.value
             val screenWdp = wm.currentWindowMetrics.bounds.width() / d
             val nx = ((g.camX - screenWdp / 2f + look.x / 10f) * d).toInt()
-            val ny = if (look.isRing) ((g.top + look.y / 10f) * d).toInt() else if (look.isNotch) 0 else (look.y / 10f * d).toInt()
+            val ny = if (look.isRing) ((g.top + (g.h - g.winH) / 2f + look.y / 10f) * d).toInt() else if (look.isNotch) 0 else (look.y / 10f * d).toInt()
             val nw = (g.winW * d).toInt()
-            val nh = ((if (look.isRing) g.h else g.winH) * d).toInt()
+            val nh = (g.winH * d).toInt()
             val passThrough = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
             val nf = if (shown.value && !screenRestricted.value) lp.flags and passThrough.inv() else lp.flags or passThrough
             if (lp.x != nx || lp.y != ny || lp.width != nw || lp.height != nh || lp.flags != nf) {
