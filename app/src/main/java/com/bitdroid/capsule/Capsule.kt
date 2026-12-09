@@ -182,7 +182,7 @@ fun CardOverlay(state: androidx.compose.animation.core.MutableTransitionState<Bo
         exit = fadeOut(tween(120)) + scaleOut(tween(160), targetScale = 0.6f,
             transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)),
     ) {
-        if (e != null) { if (e.kind == Kind.MEDIA) MediaCard(e, accent, look.playerStyle) else InfoCard(e, accent, look.playerStyle == PlayerStyle.NOTHING) }
+        if (e != null) { if (e.kind == Kind.MEDIA) MediaCard(e, accent, look.playerStyle) else InfoCard(e, accent, look.playerStyle == PlayerStyle.NOTHING, look.playerStyle == PlayerStyle.IOS) }
     }
 }
 
@@ -224,7 +224,7 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
     val capsuleColor = islandColor(look)
     val gap = geo.gap.dp
     val notchInset = if (look.isNotch) geo.top.dp else 0.dp
-    val side = if (look.isNotch) geo.sideMax.dp else minOf(wantedSide(e).value * look.w / 100f, geo.sideMax).dp
+    val side = if (look.isNotch) geo.sideMax.dp else minOf((if (style == CapsuleStyle.IOS && e.kind == Kind.MEDIA) 42f else wantedSide(e).value) * look.w / 100f, geo.sideMax).dp
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -352,7 +352,7 @@ private fun Tile(e: CapsuleItem, size: Dp, accent: Color, nothing: Boolean = fal
             val artWidth = if (compact || square || nothing) minOf(size, availableWidth) else size * 1.8f
             val artHeight = if (compact || square || nothing) minOf(size, artWidth) else size
             val round = artShape == ArtShape.ROUND || (artShape == ArtShape.AUTO && style == CapsuleStyle.MINIMAL)
-            val artClip = if (round) CircleShape else RoundedCornerShape(if (artShape == ArtShape.SQUARE || style == CapsuleStyle.PIXEL) 5.dp else if (compact) minOf(artWidth, size) * 0.32f else size * 0.42f)
+            val artClip = if (round) CircleShape else RoundedCornerShape(if (artShape == ArtShape.SQUARE || style == CapsuleStyle.PIXEL || style == CapsuleStyle.IOS) 5.dp else if (compact) minOf(artWidth, size) * 0.32f else size * 0.42f)
             // Compact and square artwork must use the same dimension on both axes.
             val box = (if (compact || square || nothing) Modifier.size(artWidth) else Modifier.width(artWidth).height(artHeight)).clip(artClip)
             if (img != null) Image(img, null, box, contentScale = ContentScale.Crop)
@@ -407,6 +407,7 @@ private fun MediaIndicatorView(e: CapsuleItem, look: Prefs.Look, side: Dp) {
         CapsuleStyle.NOTHING -> MediaIndicator.DOTS
         CapsuleStyle.PIXEL -> MediaIndicator.BARS
         CapsuleStyle.MINIMAL -> MediaIndicator.PLAYBACK
+        CapsuleStyle.IOS -> MediaIndicator.BARS
     }
     when (choice) {
         MediaIndicator.AUTO, MediaIndicator.TITLE -> if (look.avoidStatusBar || side < 35.dp)
@@ -538,10 +539,10 @@ private fun MediaCard(e: CapsuleItem, accent: Color, playerStyle: PlayerStyle = 
  * charging. Tap anywhere on it to open the app.
  */
 @Composable
-private fun InfoCard(e: CapsuleItem, accent: Color, nothing: Boolean = false) {
+private fun InfoCard(e: CapsuleItem, accent: Color, nothing: Boolean = false, ios: Boolean = false) {
     val ctx = LocalContext.current
     val img = rememberBitmap(e.icon)
-    SamsungCard(null, accent, Modifier.padding(top = 8.dp), nothing = nothing) { Column(
+    SamsungCard(null, accent, Modifier.padding(top = 8.dp), nothing = nothing, ios = ios) { Column(
         Modifier
             .fillMaxWidth()
             .combinedClickable(

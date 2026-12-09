@@ -33,6 +33,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -105,6 +106,9 @@ private fun Home() {
     val listenOn = remember(tick) { CapsuleListener.isEnabled(ctx) }
     val look by Prefs.look.collectAsState()
     val shows by Prefs.shows.collectAsState()
+    var page by remember { mutableIntStateOf(0) }
+    var advanced by remember { mutableStateOf(false) }
+    var showSetup by remember { mutableStateOf(false) }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(
@@ -124,7 +128,12 @@ private fun Home() {
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
-            Card {
+            if (overlayOn && listenOn) {
+                FilledTonalButton(onClick = { showSetup = !showSetup }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (showSetup) "Hide permissions" else "✓ Enabled · Manage permissions")
+                }
+            }
+            if (!overlayOn || !listenOn || showSetup) Card {
                 Step(1, "Let it see what's playing", "Notification access: music, calls, timers, downloads, navigation.", listenOn) {
                     ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                 }
@@ -144,7 +153,13 @@ private fun Home() {
                 }
             }
 
-            Card {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("Style", "Layout", "Activities").forEachIndexed { i, label ->
+                    FilterChip(selected = page == i, onClick = { page = i }, label = { Text(label) }, modifier = Modifier.weight(1f))
+                }
+            }
+
+            if (page == 0) Card {
                 Text("Try it", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
                 Text("Shows a sample timer and app for 20 seconds. Swipe the capsule or tap the bracket to flip.",
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -153,11 +168,26 @@ private fun Home() {
                 }
             }
 
-            Card {
-                Text("Appearance", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
-                Text("Mix and match independently. Changes apply immediately.", fontSize = 13.sp,
+            if (page == 0) Card {
+                Text("Choose a theme", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                Text("Sets the island and expanded player together. Customize them separately below.", fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                StylePicker("Minimized capsule", look.capsuleStyle, CapsuleStyle.entries, { it.label }) {
+                listOf(CapsuleStyle.IOS to PlayerStyle.IOS, CapsuleStyle.NOTHING to PlayerStyle.NOTHING,
+                    CapsuleStyle.ONE_UI to PlayerStyle.ONE_UI, CapsuleStyle.PIXEL to PlayerStyle.PIXEL).chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { (capsule, player) ->
+                            FilterChip(selected = look.capsuleStyle == capsule && look.playerStyle == player,
+                                onClick = { Prefs.setLook(ctx, look.copy(capsuleStyle = capsule, playerStyle = player,
+                                    islandShape = IslandShape.MATCH, mediaIndicator = MediaIndicator.AUTO, artShape = ArtShape.AUTO,
+                                    outline = false)) }, label = { Text(capsule.label) }, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+            if (page == 0) Card {
+                Text("Island appearance", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                Text("The small island around your camera.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                StylePicker("Minimized theme", look.capsuleStyle, CapsuleStyle.entries, { it.label }) {
                     Prefs.setLook(ctx, look.copy(capsuleStyle = it))
                 }
                 StylePicker("Island shape", look.islandShape, IslandShape.entries, { it.label }) {
@@ -174,9 +204,10 @@ private fun Home() {
                     Text("Attached to the top edge. Swipe to switch activities. Vertical offset is ignored; icon avoidance still applies.",
                         fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                StylePicker("Expanded player", look.playerStyle, PlayerStyle.entries, { it.label }) {
-                    Prefs.setLook(ctx, look.copy(playerStyle = it))
+                FilledTonalButton(onClick = { advanced = !advanced }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Text(if (advanced) "Hide fine-tuning" else "Fine-tune island appearance")
                 }
+                if (advanced) {
                 StylePicker("Music indicator", look.mediaIndicator, MediaIndicator.entries, { it.label }) {
                     Prefs.setLook(ctx, look.copy(mediaIndicator = it))
                 }
@@ -189,6 +220,14 @@ private fun Home() {
                 if (look.outline) StylePicker("Outline color", look.outlineTone, OutlineTone.entries, { it.label }) {
                     Prefs.setLook(ctx, look.copy(outlineTone = it))
                 }
+                }
+            }
+            if (page == 0) Card {
+                Text("Expanded player", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                Text("The larger media card that opens when you tap the island.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                StylePicker("Player theme", look.playerStyle, PlayerStyle.entries, { it.label }) {
+                    Prefs.setLook(ctx, look.copy(playerStyle = it))
+                }
                 FilledTonalButton(onClick = {
                     Prefs.setLook(ctx, look.copy(capsuleStyle = CapsuleStyle.ONE_UI, playerStyle = PlayerStyle.ONE_UI,
                         mediaIndicator = MediaIndicator.AUTO, artShape = ArtShape.AUTO, outlineTone = OutlineTone.APP, outline = false,
@@ -196,17 +235,21 @@ private fun Home() {
                 }, modifier = Modifier.padding(top = 10.dp)) { Text("Reset appearance") }
             }
 
-            Card {
+            if (page == 1) Card {
                 Text("Size & position", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
                 Stepper("Width", look.w, 50, 160, 5, "%", 75) { Prefs.setLook(ctx, look.copy(w = it)) }
                 Stepper("Height", look.h, 80, 140, 5, "%", 105) { Prefs.setLook(ctx, look.copy(h = it)) }
                 Stepper("Horizontal offset", look.x, -400, 400, 5, "dp10", 0) { Prefs.setLook(ctx, look.copy(x = it)) }
                 if (!look.isNotch) Stepper("Vertical offset", look.y, -300, 300, 5, "dp10", 0) { Prefs.setLook(ctx, look.copy(y = it)) }
+            }
+            if (page == 1) Card {
+                Text("Behavior", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                Text("Always hidden on the lock screen.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Toggle("Flip between activities by itself", look.autoFlip) { Prefs.setLook(ctx, look.copy(autoFlip = it)) }
                 Toggle("Hide in landscape", look.hideInLandscape) { Prefs.setLook(ctx, look.copy(hideInLandscape = it)) }
             }
 
-            Card {
+            if (page == 2) Card {
                 Text("Shows in the capsule", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
                 listOf(
                     Kind.MEDIA to "Music & videos", Kind.CALL to "Calls", Kind.TIMER to "Timers",

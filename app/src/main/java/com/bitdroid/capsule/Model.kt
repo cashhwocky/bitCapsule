@@ -54,14 +54,14 @@ object CapsuleState {
 
 /** Independent appearance presets; use names, not ordinal indexes, in storage. */
 enum class CapsuleStyle(val label: String) {
-    ONE_UI("One UI"), NOTHING("Nothing"), PIXEL("Pixel"), MINIMAL("Minimal")
+    ONE_UI("One UI"), NOTHING("Nothing"), PIXEL("Pixel"), MINIMAL("Minimal"), IOS("iOS")
 }
 enum class IslandShape(val label: String) {
     MATCH("Match capsule style"), PILL("Classic pill"), ROUNDED("Rounded rectangle"),
     SOFT("Soft corners"), BOXY("Boxy"), NOTCH("iPhone 14-style notch")
 }
 enum class PlayerStyle(val label: String) {
-    ONE_UI("One UI"), NOTHING("Nothing"), PIXEL("Pixel"), GLASS("Album glass")
+    ONE_UI("One UI"), NOTHING("Nothing"), PIXEL("Pixel"), GLASS("Album glass"), IOS("iOS")
 }
 enum class MediaIndicator(val label: String) {
     AUTO("Match capsule style"), TITLE("Song title"), BARS("Equalizer bars"), DOTS("Dot matrix"), PLAYBACK("Play / pause")
