@@ -56,6 +56,7 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
         val screenEvents = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
         }
         if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, screenEvents, Context.RECEIVER_NOT_EXPORTED)
         else registerReceiver(screenReceiver, screenEvents)
@@ -65,6 +66,7 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
         Prefs.load(this)
         running.value = true
         registry.currentState = Lifecycle.State.RESUMED
+        refreshScreenVisibility()
         addOverlay()
         val f = IntentFilter().apply {
             addAction(Intent.ACTION_POWER_CONNECTED)
@@ -110,6 +112,7 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
         val wm = getSystemService(WindowManager::class.java)
         geoState.value = geo()
         val v = ComposeView(this).apply {
+            visibility = if (screenRestricted.value) View.INVISIBLE else View.VISIBLE
             setViewTreeLifecycleOwner(this@CapsuleService)
             setViewTreeSavedStateRegistryOwner(this@CapsuleService)
             setContent {
@@ -156,7 +159,7 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
             val nw = (g.winW * d).toInt()
             val nh = (g.winH * d).toInt()
             val passThrough = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-            val nf = if (shown.value) lp.flags and passThrough.inv() else lp.flags or passThrough
+            val nf = if (shown.value && !screenRestricted.value) lp.flags and passThrough.inv() else lp.flags or passThrough
             if (lp.x != nx || lp.y != ny || lp.width != nw || lp.height != nh || lp.flags != nf) {
                 lp.x = nx; lp.y = ny; lp.width = nw; lp.height = nh; lp.flags = nf
                 runCatching { wm.updateViewLayout(v, lp) }
@@ -174,9 +177,46 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_SCREEN_OFF || intent.action == Intent.ACTION_SCREEN_ON) {
-                dismissCardImmediately()
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    main.removeCallbacks(recheckKeyguard)
+                    refreshScreenVisibility(forceHidden = true)
+                }
+                Intent.ACTION_SCREEN_ON -> {
+                    dismissCardImmediately()
+                    refreshScreenVisibility()
+                    // Some ROMs publish keyguard state just after the screen-on broadcast.
+                    main.removeCallbacks(recheckKeyguard)
+                    main.postDelayed(recheckKeyguard, 250)
+                }
+                Intent.ACTION_USER_PRESENT -> refreshScreenVisibility()
             }
+        }
+    }
+
+    private val recheckKeyguard = Runnable { refreshScreenVisibility() }
+
+    /** Keyguard is authoritative; do not rely on SystemUI accessibility window names. */
+    private fun refreshScreenVisibility(forceHidden: Boolean = false) {
+        val interactive = getSystemService(PowerManager::class.java).isInteractive
+        val restricted = forceHidden || !interactive || getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        val changed = screenRestricted.value != restricted
+        screenRestricted.value = restricted
+        // Hide the actual window immediately, including any exit animation or idle notch.
+        view?.let { v ->
+            val desired = if (restricted) View.INVISIBLE else View.VISIBLE
+            if (v.visibility != desired) v.visibility = desired
+        }
+        if (restricted && (changed || cardKey.value != null || card != null)) dismissCardImmediately()
+        if (changed && !restricted) shadeOpen.value = false
+        if (changed) place()
+
+        // Fallback for ROMs that omit USER_PRESENT or unlock accessibility events.
+        // Only check while awake and locked; never keep polling in sleep.
+        if (!forceHidden && interactive && restricted) {
+            if (!main.hasCallbacks(recheckKeyguard)) main.postDelayed(recheckKeyguard, 350)
+        } else {
+            main.removeCallbacks(recheckKeyguard)
         }
     }
 
@@ -191,7 +231,7 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
     }
 
     private fun openCard() {
-        if (!canOpenCard()) {
+        if (screenRestricted.value || !canOpenCard()) {
             dismissCardImmediately()
             return
         }
@@ -247,7 +287,8 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
-        if ((cardKey.value != null || card != null) && !canOpenCard()) dismissCardImmediately()
+        refreshScreenVisibility()
+        if (screenRestricted.value) return
         // shade pulled down or lock screen up: the focused window is a system one, so hide
         val active = runCatching { windows.firstOrNull { it.isActive } }.getOrNull()
         if (active != null) {
@@ -305,6 +346,8 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
         running.value = false
         runCatching { unregisterReceiver(power) }
         runCatching { unregisterReceiver(screenReceiver) }
+        main.removeCallbacks(recheckKeyguard)
+        screenRestricted.value = true
         dismissCardImmediately()
         view?.let { runCatching { getSystemService(WindowManager::class.java).removeView(it) } }
         view = null
@@ -315,6 +358,7 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
     companion object {
         val running = MutableStateFlow(false)
         val shadeOpen = MutableStateFlow(false)
+        val screenRestricted = MutableStateFlow(true)
         val landscape = MutableStateFlow(false)
         /** key of the item whose card is open, or null */
         val cardKey = MutableStateFlow<String?>(null)

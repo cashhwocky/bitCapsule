@@ -122,7 +122,8 @@ fun CapsuleOverlay(geo: Geo) = OverlayTheme {
     val look by Prefs.look.collectAsState()
     val shade by CapsuleService.shadeOpen.collectAsState()
     val land by CapsuleService.landscape.collectAsState()
-    val hidden = shade || (land && look.hideInLandscape)
+    val restricted by CapsuleService.screenRestricted.collectAsState()
+    val hidden = restricted || shade || (land && look.hideInLandscape)
     SideEffectShown(items.isNotEmpty() && !hidden)
     var lastItems by remember { mutableStateOf(items) }
     androidx.compose.runtime.SideEffect { if (items.isNotEmpty()) lastItems = items }
