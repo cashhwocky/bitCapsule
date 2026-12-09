@@ -201,7 +201,7 @@ private fun Home() {
 
             if (page == 0) {
                 Text("Notch styles", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text("Choose what appears around your camera.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                Text("Swipe sideways to choose a notch and its matching player. You can change the player separately.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                 NotchGallery(look) { Prefs.setLook(ctx, it) }
                 if (look.isRing) Card {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -254,7 +254,7 @@ private fun Home() {
             }
             if (page == 1) {
                 Text("Expanded players", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text("Swipe sideways to choose a player independently of the notch.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Choose a different player here to override the matching notch preset.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 PlayerGallery(look.playerStyle) { Prefs.setLook(ctx, look.copy(playerStyle = it)) }
                 Text("Selected player · " + look.playerStyle.label, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SamplePlayer(look.playerStyle) }
@@ -565,9 +565,27 @@ private fun <T> StylePicker(title: String, selected: T, options: List<T>, label:
     }
 }
 
-private data class NotchChoice(val label: String, val style: CapsuleStyle, val shape: IslandShape)
-private val notchChoices = CapsuleStyle.entries.map { NotchChoice(it.label, it, IslandShape.MATCH) } +
-    IslandShape.entries.filter { it != IslandShape.MATCH }.map { NotchChoice(it.label, CapsuleStyle.IOS, it) }
+private data class NotchChoice(val label: String, val style: CapsuleStyle, val shape: IslandShape, val player: PlayerStyle)
+private val notchChoices = CapsuleStyle.entries.map { style ->
+    NotchChoice(style.label, style, IslandShape.MATCH, when (style) {
+        CapsuleStyle.ONE_UI -> PlayerStyle.ONE_UI
+        CapsuleStyle.NOTHING -> PlayerStyle.NOTHING
+        CapsuleStyle.PIXEL -> PlayerStyle.PIXEL
+        CapsuleStyle.IOS -> PlayerStyle.IOS
+        CapsuleStyle.MINIMAL -> PlayerStyle.STRIP
+    })
+} + IslandShape.entries.filter { it != IslandShape.MATCH }.map { shape ->
+    NotchChoice(shape.label, CapsuleStyle.IOS, shape, when (shape) {
+        IslandShape.RING -> PlayerStyle.VINYL
+        IslandShape.NOTCH, IslandShape.PILL -> PlayerStyle.IOS
+        IslandShape.ROUNDED -> PlayerStyle.PIXEL
+        IslandShape.SOFT -> PlayerStyle.ONE_UI
+        IslandShape.BOXY, IslandShape.SPLIT -> PlayerStyle.DECK
+        IslandShape.OUTLINE -> PlayerStyle.GLASS
+        IslandShape.COMPACT -> PlayerStyle.STRIP
+        IslandShape.MATCH -> PlayerStyle.ONE_UI
+    })
+}
 
 @Composable
 private fun SampleMedia(): CapsuleItem = remember {
@@ -599,7 +617,7 @@ private fun NotchGallery(look: Prefs.Look, select: (Prefs.Look) -> Unit) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         notchChoices.forEach { choice ->
             val selected = look.islandShape == choice.shape && (choice.shape != IslandShape.MATCH || look.capsuleStyle == choice.style)
-            val preset = if (selected) look else look.copy(capsuleStyle = choice.style, islandShape = choice.shape, mediaIndicator = MediaIndicator.AUTO, artShape = ArtShape.AUTO, outline = false)
+            val preset = if (selected) look.copy(playerStyle = choice.player) else look.copy(capsuleStyle = choice.style, islandShape = choice.shape, playerStyle = choice.player, mediaIndicator = MediaIndicator.AUTO, artShape = ArtShape.AUTO, outline = false)
             val shape = RoundedCornerShape(18.dp)
             Column(Modifier.width(148.dp).clip(shape).background(if (selected) Color(0xFF302641) else Color(0xFF1B1D2B))
                 .border(1.dp, if (selected) Color(0xFFF284C6) else Color.Transparent, shape)
@@ -610,6 +628,7 @@ private fun NotchGallery(look: Prefs.Look, select: (Prefs.Look) -> Unit) {
                     Box(Modifier.matchParentSize().clickable { select(preset) })
                 }
                 Text(choice.label, fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(top = 10.dp, bottom = 3.dp))
+                Text(choice.player.label + " player", fontSize = 11.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
