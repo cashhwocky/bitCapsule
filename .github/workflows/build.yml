@@ -1,4 +1,4 @@
-name: Build The Capsule Island
+name: Build bitCapsule
 
 on:
   push:
@@ -40,11 +40,11 @@ jobs:
         run: gradle assembleRelease --stacktrace
 
       - name: Name APK
-        run: cp app/build/outputs/apk/release/app-release.apk "TheCapsuleIsland-v0.1.${{ github.run_number }}.apk"
+        run: cp app/build/outputs/apk/release/app-release.apk "bitCapsule-v0.1.${{ github.run_number }}.apk"
 
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v0.1.${{ github.run_number }}
-          name: The Capsule Island v0.1.${{ github.run_number }}
-          files: TheCapsuleIsland-v0.1.${{ github.run_number }}.apk
+          name: bitCapsule v0.1.${{ github.run_number }}
+          files: bitCapsule-v0.1.${{ github.run_number }}.apk
           make_latest: true

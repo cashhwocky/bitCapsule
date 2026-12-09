@@ -1,4 +1,4 @@
-# The Capsule Island
+# bitCapsule
 
 A Samsung-style live-activity capsule around your camera hole, on **any** Android ROM. No root.
 It's the Capsule Island from bitDroid, as a standalone app.
@@ -19,7 +19,7 @@ It's the Capsule Island from bitDroid, as a standalone app.
 ## Install
 
 1. Grab the newest APK from **Releases** and install it.
-2. Open The Capsule Island:
+2. Open bitCapsule:
    - Step 1: give it **Notification access**.
    - Step 2: turn it on in **Accessibility**.
    - If either says *Restricted setting*: App info › ⋮ › **Allow restricted settings**, then try again.

@@ -112,7 +112,7 @@ private fun Home() {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Spacer(Modifier.height(70.dp)) // room for the capsule itself up top
-            Text("The Capsule Island", fontSize = 34.sp, fontWeight = FontWeight.Bold,
+            Text("bitCapsule", fontSize = 34.sp, fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary)
             Text("A live-activity capsule around your camera, on any ROM. No root.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -129,7 +129,7 @@ private fun Home() {
                     ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                 }
                 Spacer(Modifier.height(12.dp))
-                Step(2, "Turn on the capsule", "Accessibility › The Capsule Island › On. It only draws the capsule; it doesn't read your screen.", overlayOn) {
+                Step(2, "Turn on the capsule", "Accessibility › bitCapsule › On. It only draws the capsule; it doesn't read your screen.", overlayOn) {
                     ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 }
                 if (!overlayOn || !listenOn) {
@@ -228,7 +228,7 @@ private fun demo(ctx: android.content.Context) {
     CapsuleState.demo.value = listOf(
         CapsuleItem("demo_timer", Kind.TIMER, "", "Timer", null, "Timer",
             chronoBase = now + 5 * 60_000, countDown = true, priority = 80),
-        CapsuleItem("demo_app", Kind.OTHER, ctx.packageName, "The Capsule Island", icon, "The Capsule Island",
+        CapsuleItem("demo_app", Kind.OTHER, ctx.packageName, "bitCapsule", icon, "bitCapsule",
             priority = 70),
     )
     android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ CapsuleState.demo.value = emptyList() }, 20_000)
