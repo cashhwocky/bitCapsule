@@ -225,7 +225,7 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look, preview:
             OutlineTone.WHITE -> Color.White
             OutlineTone.RED -> Color(0xFFE51C27)
         }
-        CameraRing(e, h, geo.winW.dp, ringColor, Modifier.capsuleGestures(
+        CameraRing(e, h, geo.winW.dp, (look.ringThickness.coerceIn(10, 50) / 10f).dp, ringColor, Modifier.capsuleGestures(
             onTap = {
                 if (preview) return@capsuleGestures
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -328,7 +328,7 @@ internal fun LiveNotchPreview(look: Prefs.Look, sample: CapsuleItem) {
 
 /** Only the arc is painted. The actual camera and all surrounding pixels remain transparent. */
 @Composable
-private fun CameraRing(e: CapsuleItem, diameter: Dp, touchDiameter: Dp, accent: Color, gesture: Modifier) {
+private fun CameraRing(e: CapsuleItem, diameter: Dp, touchDiameter: Dp, thickness: Dp, accent: Color, gesture: Modifier) {
     var fraction by remember(e.key, e.media) { mutableStateOf(if (e.progress >= 0) e.progress / 100f else -1f) }
     LaunchedEffect(e.key, e.media, e.progress, e.playing) {
         while (true) {
@@ -348,7 +348,7 @@ private fun CameraRing(e: CapsuleItem, diameter: Dp, touchDiameter: Dp, accent: 
     val target = if (fraction < 0f) 1f else fraction
     val progress by androidx.compose.animation.core.animateFloatAsState(target, tween(220), label = "ring progress")
     Canvas(Modifier.size(touchDiameter).then(gesture)) {
-        val stroke = 1.7.dp.toPx()
+        val stroke = thickness.toPx()
         val radius = (diameter.toPx().coerceAtMost(size.minDimension) - stroke) / 2f
         val top = Offset(center.x - radius, center.y - radius)
         val bounds = Size(radius * 2, radius * 2)

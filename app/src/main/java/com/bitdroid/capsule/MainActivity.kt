@@ -277,7 +277,8 @@ private fun Home() {
                     Stepper("Height", look.h, 80, 140, 5, "%", 105) { Prefs.setLook(ctx, look.copy(h = it)) }
                 } else {
                     Text("Ring size is independent of the capsule and the status-bar cutout.", fontSize = 13.sp)
-                    Stepper("Ring diameter", look.ringDiameter, 18, 36, 1, " dp", 26) { Prefs.setLook(ctx, look.copy(ringDiameter = it)) }
+                    Stepper("Ring diameter", look.ringDiameter, 18, 36, 1, " dp", 35) { Prefs.setLook(ctx, look.copy(ringDiameter = it)) }
+                    Stepper("Ring thickness", look.ringThickness, 10, 50, 1, "dp10", 17) { Prefs.setLook(ctx, look.copy(ringThickness = it)) }
                 }
                 Stepper("Horizontal offset", look.x, -400, 400, 5, "dp10", 0) { Prefs.setLook(ctx, look.copy(x = it)) }
                 if (!look.isNotch) Stepper("Vertical offset", look.y, -300, 300, 5, "dp10", 0) { Prefs.setLook(ctx, look.copy(y = it)) }

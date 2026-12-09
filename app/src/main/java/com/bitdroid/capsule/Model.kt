@@ -93,7 +93,8 @@ object Prefs {
         val outlineTone: OutlineTone = OutlineTone.APP,
         val islandShape: IslandShape = IslandShape.MATCH,
         val idleNotch: Boolean = true,
-        val ringDiameter: Int = 26, // outer visual diameter in dp, independent of the OEM safe-inset bounds
+        val ringDiameter: Int = 35, // outer visual diameter in dp, independent of the OEM safe-inset bounds
+        val ringThickness: Int = 17, // tenths of a dp
     ) {
         val isNotch: Boolean get() = islandShape == IslandShape.NOTCH
         val isRing: Boolean get() = islandShape == IslandShape.RING
@@ -115,7 +116,8 @@ object Prefs {
             preferenceEnum(p.getString("outlineTone", null), OutlineTone.APP),
             preferenceEnum(p.getString("islandShape", null)?.let { if (it == "CUTE") "RING" else it }, IslandShape.MATCH),
             p.getBoolean("idleNotch", true),
-            p.getInt("ringDiameter", 26).coerceIn(18, 36),
+            p.getInt("ringDiameter", 35).coerceIn(18, 36),
+            p.getInt("ringThickness", 17).coerceIn(10, 50),
         )
         shows.value = Kind.entries.associateWith { p.getBoolean("show_" + it.name, true) }
     }
@@ -130,7 +132,7 @@ object Prefs {
             .putString("mediaIndicator", l.mediaIndicator.name).putString("artShape", l.artShape.name)
             .putString("outlineTone", l.outlineTone.name)
             .putString("islandShape", l.islandShape.name).putBoolean("idleNotch", l.idleNotch)
-            .putBoolean("avoidStatusBar", l.avoidStatusBar).putInt("ringDiameter", l.ringDiameter).apply()
+            .putBoolean("avoidStatusBar", l.avoidStatusBar).putInt("ringDiameter", l.ringDiameter).putInt("ringThickness", l.ringThickness).apply()
     }
 
     fun setShow(ctx: Context, k: Kind, on: Boolean) {
