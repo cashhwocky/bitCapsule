@@ -137,7 +137,7 @@ fun CapsuleOverlay(geo: Geo) = OverlayTheme {
         }
         val origin = if (look.isNotch) androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
             else androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.5f)
-        Box(Modifier.padding(top = if (look.isNotch) 0.dp else geo.top.dp)) {
+        Box(Modifier.padding(top = if (look.isNotch || look.isCute) 0.dp else geo.top.dp)) {
             AnimatedVisibility(
                 visible = items.isNotEmpty() && !hidden,
                 enter = fadeIn(tween(140)) + scaleIn(spring(dampingRatio = 0.6f, stiffness = 320f), initialScale = 0.4f, transformOrigin = origin),
@@ -219,6 +219,27 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
         OutlineTone.WHITE -> Color.White
         OutlineTone.RED -> Color(0xFFE51C27)
     }, tween(380), label = "accent")
+    if (look.isCute) {
+        val ringColor = when (look.outlineTone) {
+            OutlineTone.APP -> if (e.icon != null || e.tint != 0) itemAccent else Color(0xFFF284C6)
+            OutlineTone.WHITE -> Color.White
+            OutlineTone.RED -> Color(0xFFE51C27)
+        }
+        CuteRing(e, h, ringColor, Modifier.capsuleGestures(
+            onTap = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                val justClosed = System.currentTimeMillis() - CapsuleService.cardClosedAt < 350
+                if (CapsuleService.cardKey.value != null) CapsuleService.cardKey.value = null
+                else if (!justClosed) CapsuleService.cardKey.value = e.key
+            },
+            onLong = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                if (e.kind == Kind.MEDIA) togglePlay(e) else open(ctx, e)
+            },
+            onSwipe = { dx -> if (dx < 0) step(1) else step(-1) },
+        ))
+        return
+    }
     val style = look.capsuleStyle
     val shape = islandShell(look, h)
     val capsuleColor = islandColor(look)
@@ -280,6 +301,38 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
             Bracket(n > 1 && !look.avoidStatusBar && !look.isNotch, left = false, h = h) { step(1) }
         }
 
+    }
+}
+
+/** Only the arc is painted. The actual camera and all surrounding pixels remain transparent. */
+@Composable
+private fun CuteRing(e: CapsuleItem, diameter: Dp, accent: Color, gesture: Modifier) {
+    var fraction by remember(e.key, e.media) { mutableStateOf(if (e.progress >= 0) e.progress / 100f else -1f) }
+    LaunchedEffect(e.key, e.media, e.progress, e.playing) {
+        while (true) {
+            val controller = e.media
+            val duration = controller?.metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+            val playback = controller?.playbackState
+            fraction = if (e.kind == Kind.MEDIA && duration > 0 && playback != null && playback.position >= 0L) {
+                val elapsed = if (playback.state == android.media.session.PlaybackState.STATE_PLAYING &&
+                    playback.lastPositionUpdateTime > 0L)
+                    (android.os.SystemClock.elapsedRealtime() - playback.lastPositionUpdateTime).coerceAtLeast(0L) * playback.playbackSpeed
+                    else 0f
+                ((playback.position + elapsed.toLong()).toFloat() / duration).coerceIn(0f, 1f)
+            } else if (e.progress >= 0) e.progress / 100f else -1f
+            delay(250)
+        }
+    }
+    val target = if (fraction < 0f) 1f else fraction
+    val progress by androidx.compose.animation.core.animateFloatAsState(target, tween(220), label = "ring progress")
+    Canvas(Modifier.size(diameter).then(gesture)) {
+        val stroke = 2.dp.toPx()
+        val radius = size.minDimension / 2f - stroke / 2f - 1.dp.toPx()
+        val top = Offset(center.x - radius, center.y - radius)
+        val bounds = Size(radius * 2, radius * 2)
+        drawCircle(accent.copy(alpha = 0.22f), radius, style = Stroke(stroke))
+        if (progress > 0f) drawArc(accent, -90f, progress * 360f, false, topLeft = top,
+            size = bounds, style = Stroke(stroke, cap = StrokeCap.Round))
     }
 }
 

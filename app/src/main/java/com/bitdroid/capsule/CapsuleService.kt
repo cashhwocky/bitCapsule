@@ -126,7 +126,7 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
         lifecycleScope.launch {
             var previousLook = Prefs.look.value
             Prefs.look.collect { currentLook ->
-            if (previousLook.isNotch != currentLook.isNotch) cardKey.value = null
+            if (previousLook.islandShape != currentLook.islandShape) cardKey.value = null
             previousLook = currentLook
             val next = geo()
             if (geoState.value != next) {
@@ -155,9 +155,9 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
             val look = Prefs.look.value
             val screenWdp = wm.currentWindowMetrics.bounds.width() / d
             val nx = ((g.camX - screenWdp / 2f + look.x / 10f) * d).toInt()
-            val ny = if (look.isNotch) 0 else (look.y / 10f * d).toInt()
+            val ny = if (look.isCute) ((g.top + look.y / 10f) * d).toInt() else if (look.isNotch) 0 else (look.y / 10f * d).toInt()
             val nw = (g.winW * d).toInt()
-            val nh = (g.winH * d).toInt()
+            val nh = ((if (look.isCute) g.h else g.winH) * d).toInt()
             val passThrough = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
             val nf = if (shown.value && !screenRestricted.value) lp.flags and passThrough.inv() else lp.flags or passThrough
             if (lp.x != nx || lp.y != ny || lp.width != nw || lp.height != nh || lp.flags != nf) {

@@ -10,7 +10,7 @@ import androidx.compose.ui.unit.dp
 internal fun islandShell(look: Prefs.Look, activityHeight: Dp): Shape = when (look.islandShape) {
     IslandShape.MATCH -> if (look.capsuleStyle == CapsuleStyle.PIXEL)
         RoundedCornerShape(activityHeight * 0.36f) else RoundedCornerShape(50)
-    IslandShape.PILL -> RoundedCornerShape(50)
+    IslandShape.PILL, IslandShape.CUTE -> RoundedCornerShape(50)
     IslandShape.ROUNDED -> RoundedCornerShape(activityHeight * 0.38f)
     IslandShape.SOFT -> RoundedCornerShape(activityHeight * 0.24f)
     IslandShape.BOXY -> RoundedCornerShape(activityHeight * 0.11f)

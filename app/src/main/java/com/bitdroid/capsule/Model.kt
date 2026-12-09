@@ -58,7 +58,7 @@ enum class CapsuleStyle(val label: String) {
 }
 enum class IslandShape(val label: String) {
     MATCH("Match capsule style"), PILL("Classic pill"), ROUNDED("Rounded rectangle"),
-    SOFT("Soft corners"), BOXY("Boxy"), NOTCH("iPhone 14-style notch")
+    SOFT("Soft corners"), BOXY("Boxy"), NOTCH("iPhone 14-style notch"), CUTE("Cute")
 }
 enum class PlayerStyle(val label: String) {
     ONE_UI("One UI"), NOTHING("Nothing"), PIXEL("Pixel"), GLASS("Album glass"), IOS("iOS")
@@ -95,6 +95,7 @@ object Prefs {
         val idleNotch: Boolean = true,
     ) {
         val isNotch: Boolean get() = islandShape == IslandShape.NOTCH
+        val isCute: Boolean get() = islandShape == IslandShape.CUTE
     }
 
     val look = MutableStateFlow(Look())
@@ -150,6 +151,12 @@ data class Geo(val camDp: Float, val h: Float, val top: Float, val gap: Float, v
         fun of(cut: android.graphics.Rect?, density: Float, screenW: Int, look: Prefs.Look): Geo {
             val camDp = (cut?.let { minOf(it.width(), it.height()) }?.div(density)) ?: 26f
             val camCenterY = cut?.exactCenterY()?.div(density) ?: (12f + camDp / 2)
+            if (look.isCute) {
+                val diameter = camDp + 8f
+                val top = (camCenterY - diameter / 2f).coerceAtLeast(0f)
+                val camX = cut?.exactCenterX()?.div(density) ?: (screenW / density / 2f)
+                return Geo(camDp, diameter, top, camDp, 0f, diameter, top + diameter, camX)
+            }
             val h = (camDp + 6f).coerceIn(28f, 36f) * look.h / 100f
             val top = (camCenterY - h / 2).coerceAtLeast(0f)
             val gap = camDp + (if (look.avoidStatusBar) 2f else 4f)

@@ -12,6 +12,13 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -83,14 +90,15 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun CapsuleTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val ctx = LocalContext.current
-    val scheme = when {
-        Build.VERSION.SDK_INT >= 31 && dark -> dynamicDarkColorScheme(ctx)
-        Build.VERSION.SDK_INT >= 31 -> dynamicLightColorScheme(ctx)
-        dark -> darkColorScheme()
-        else -> lightColorScheme()
-    }
+    val scheme = darkColorScheme(
+        primary = Color(0xFFF284C6), onPrimary = Color(0xFF28182D),
+        secondary = Color(0xFFABA0FF), tertiary = Color(0xFF79A7FF),
+        surface = Color(0xFF0E1017), background = Color(0xFF0E1017),
+        surfaceContainerHigh = Color(0xFF1B1D2B),
+        secondaryContainer = Color(0xFF302641), onSecondaryContainer = Color(0xFFF0E1FF),
+        onSurface = Color(0xFFF3F4FC), onSurfaceVariant = Color(0xFFAEB0C5),
+        outline = Color(0xFF494152),
+    )
     MaterialTheme(colorScheme = scheme, content = content)
 }
 
@@ -148,17 +156,31 @@ private fun Home() {
         ) {
             Spacer(Modifier.height(70.dp)) // room for the capsule itself up top
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("bitCapsule", fontSize = 34.sp, fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary)
-                    Text("Customize your island", fontSize = 16.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Box(Modifier.size(36.dp).background(
+                    Brush.linearGradient(listOf(Color(0xFF65A5FF), Color(0xFFA27BFF), Color(0xFFF281C8))),
+                    RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(15.dp).background(Color(0xFF0E1017), RoundedCornerShape(5.dp)))
                 }
+                Spacer(Modifier.width(10.dp))
+                Text("bitCapsule", fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 IconButton(onClick = { showAppSettings = true }) {
                     Icon(Icons.Filled.Settings, contentDescription = "App settings", modifier = Modifier.size(26.dp))
                 }
             }
 
+            Box(Modifier.fillMaxWidth().background(
+                Brush.linearGradient(listOf(Color(0xFF171A35), Color(0xFF30223E))),
+                RoundedCornerShape(24.dp)).padding(18.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Customize\nyour notch", fontSize = 25.sp, fontWeight = FontWeight.Bold, lineHeight = 29.sp)
+                        Text("A little detail that makes your phone feel more like you.",
+                            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp))
+                    }
+                    RingPreview(Modifier.size(94.dp))
+                }
+            }
             Card {
                 Text("Quick settings", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
                 Toggle("Avoid status bar icons", look.avoidStatusBar) { Prefs.setLook(ctx, look.copy(avoidStatusBar = it)) }
@@ -167,14 +189,49 @@ private fun Home() {
             }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("Style", "Layout", "Activities").forEachIndexed { i, label ->
+                listOf("Notch", "Player", "Colors", "Effects").forEachIndexed { i, label ->
                     FilterChip(selected = page == i, onClick = { page = i }, label = { Text(label) }, modifier = Modifier.weight(1f))
+                }
+            }
+
+            if (page == 0) {
+                Text("Notch styles", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Choose what appears around your camera.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(IslandShape.PILL, IslandShape.CUTE, IslandShape.NOTCH).forEach { shape ->
+                        val selected = look.islandShape == shape || (shape == IslandShape.PILL && look.islandShape == IslandShape.MATCH)
+                        Column(Modifier.weight(1f).background(
+                            if (selected) Color(0xFF302641) else Color(0xFF1B1D2B), RoundedCornerShape(16.dp))
+                            .border(1.dp, if (selected) Color(0xFFF284C6) else Color.Transparent, RoundedCornerShape(16.dp))
+                            .clickable { Prefs.setLook(ctx, look.copy(islandShape = shape)) }.padding(8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.fillMaxWidth().height(54.dp).background(
+                                Brush.verticalGradient(listOf(Color(0xFF192644), Color(0xFF111622))),
+                                RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                                if (shape == IslandShape.CUTE) RingPreview(Modifier.size(26.dp))
+                                else Box(Modifier.width(52.dp).height(20.dp).background(Color.Black, RoundedCornerShape(50)))
+                            }
+                            Text(if (shape == IslandShape.PILL) "Classic" else if (shape == IslandShape.NOTCH) "Notch" else "Cute",
+                                fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+                        }
+                    }
+                }
+                if (look.isCute) Card {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RingPreview(Modifier.size(76.dp))
+                        Column(Modifier.padding(start = 14.dp)) {
+                            Text("Cute", fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                            Text("Just your camera, wrapped in a tiny playback progress ring.",
+                                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Text("Tap to open the player. Hold to play or pause.", fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
                 }
             }
 
             if (page == 0) Card {
                 Text("Try it", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
-                Text("Shows a sample timer and app for 20 seconds. Swipe the capsule or tap the bracket to flip.",
+                Text("Shows a sample activity for 20 seconds. Tap to open its card.",
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(onClick = { demo(ctx) }, enabled = overlayOn, modifier = Modifier.padding(top = 8.dp)) {
                     Text("Show a demo")
@@ -209,7 +266,8 @@ private fun Home() {
                 Box(Modifier.fillMaxWidth().height(64.dp).background(
                     Color(0xFF596B80), RoundedCornerShape(12.dp)), contentAlignment =
                     if (look.isNotch) Alignment.TopCenter else Alignment.Center) {
-                    Box(Modifier.width(132.dp).height(if (look.isNotch) 40.dp else 30.dp)
+                    if (look.isCute) RingPreview(Modifier.size(30.dp))
+                    else Box(Modifier.width(132.dp).height(if (look.isNotch) 40.dp else 30.dp)
                         .background(islandColor(look), islandShell(look, 30.dp)))
                 }
                 if (look.isNotch) {
@@ -235,7 +293,7 @@ private fun Home() {
                 }
                 }
             }
-            if (page == 0) Card {
+            if (page == 1) Card {
                 Text("Expanded player", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
                 Text("The larger media card that opens when you tap the island.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 StylePicker("Player theme", look.playerStyle, PlayerStyle.entries, { it.label }) {
@@ -248,21 +306,32 @@ private fun Home() {
                 }, modifier = Modifier.padding(top = 10.dp)) { Text("Reset appearance") }
             }
 
-            if (page == 1) Card {
+            if (page == 2) Card {
+                Text("Colors", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("Choose an accent for the ring or capsule outline.", fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                StylePicker("Accent color", look.outlineTone, OutlineTone.entries, { it.label }) {
+                    Prefs.setLook(ctx, look.copy(outlineTone = it))
+                }
+                Toggle("Colored outline (no glow)", look.outline) { Prefs.setLook(ctx, look.copy(outline = it)) }
+            }
+            if (page == 3) Card {
                 Text("Size & position", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
-                Stepper("Width", look.w, 50, 160, 5, "%", 75) { Prefs.setLook(ctx, look.copy(w = it)) }
-                Stepper("Height", look.h, 80, 140, 5, "%", 105) { Prefs.setLook(ctx, look.copy(h = it)) }
+                if (!look.isCute) {
+                    Stepper("Width", look.w, 50, 160, 5, "%", 75) { Prefs.setLook(ctx, look.copy(w = it)) }
+                    Stepper("Height", look.h, 80, 140, 5, "%", 105) { Prefs.setLook(ctx, look.copy(h = it)) }
+                } else Text("Cute fits the actual camera cutout automatically.", fontSize = 13.sp)
                 Stepper("Horizontal offset", look.x, -400, 400, 5, "dp10", 0) { Prefs.setLook(ctx, look.copy(x = it)) }
                 if (!look.isNotch) Stepper("Vertical offset", look.y, -300, 300, 5, "dp10", 0) { Prefs.setLook(ctx, look.copy(y = it)) }
             }
-            if (page == 1) Card {
+            if (page == 3) Card {
                 Text("Behavior", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
                 Text("Always hidden on the lock screen.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Toggle("Flip between activities by itself", look.autoFlip) { Prefs.setLook(ctx, look.copy(autoFlip = it)) }
                 Toggle("Hide in landscape", look.hideInLandscape) { Prefs.setLook(ctx, look.copy(hideInLandscape = it)) }
             }
 
-            if (page == 2) Card {
+            if (page == 3) Card {
                 Text("Shows in the capsule", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
                 listOf(
                     Kind.MEDIA to "Music & videos", Kind.CALL to "Calls", Kind.TIMER to "Timers",
@@ -410,7 +479,8 @@ private fun SetupPreview(look: Prefs.Look) {
             Text("9:41", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
             Text("▮▮▮  ▰", color = Color.White, fontSize = 12.sp)
         }
-        Box(Modifier.align(Alignment.TopCenter).padding(top = if (look.isNotch) 0.dp else 8.dp)
+        if (look.isCute) RingPreview(Modifier.align(Alignment.TopCenter).padding(top = 8.dp).size(30.dp))
+        else Box(Modifier.align(Alignment.TopCenter).padding(top = if (look.isNotch) 0.dp else 8.dp)
             .width(126.dp).height(if (look.isNotch) 42.dp else 34.dp)
             .background(islandColor(look), shell), contentAlignment = Alignment.Center) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.SpaceBetween,
@@ -433,10 +503,26 @@ private fun SetupPreview(look: Prefs.Look) {
     }
 }
 
+@Composable
+private fun RingPreview(modifier: Modifier) {
+    Canvas(modifier) {
+        val r = size.minDimension * 0.34f
+        val sw = (size.minDimension * 0.085f).coerceAtLeast(1.dp.toPx())
+        drawCircle(Color(0xFF08090E), r - sw / 2f)
+        drawCircle(Color(0xFF59405F), r, style = Stroke(sw))
+        drawArc(Color(0xFFF284C6), -90f, 152f, false,
+            topLeft = Offset(center.x - r, center.y - r), size = Size(r * 2, r * 2),
+            style = Stroke(sw, cap = StrokeCap.Round))
+    }
+}
+
 private fun demo(ctx: android.content.Context) {
     val now = System.currentTimeMillis()
     val icon = runCatching { CapsuleListener.toBitmap(ctx.packageManager.getApplicationIcon(ctx.packageName)) }.getOrNull()
-    CapsuleState.demo.value = listOf(
+    CapsuleState.demo.value = if (Prefs.look.value.isCute) listOf(
+        CapsuleItem("demo_cute", Kind.PROGRESS, "", "bitCapsule", null, "Cute preview", progress = 42,
+            tint = 0xFFF284C6.toInt(), priority = 100)
+    ) else listOf(
         CapsuleItem("demo_timer", Kind.TIMER, "", "Timer", null, "Timer",
             chronoBase = now + 5 * 60_000, countDown = true, priority = 80),
         CapsuleItem("demo_app", Kind.OTHER, ctx.packageName, "bitCapsule", icon, "bitCapsule",
