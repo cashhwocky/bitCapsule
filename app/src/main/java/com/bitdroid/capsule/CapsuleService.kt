@@ -112,7 +112,11 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
         val lp = baseParams().apply { title = "TheCapsuleIsland" }
         runCatching { wm.addView(v, lp) }.onSuccess { view = v }
         place()
-        lifecycleScope.launch { Prefs.look.collect {
+        lifecycleScope.launch {
+            var previousLook = Prefs.look.value
+            Prefs.look.collect { currentLook ->
+            if (previousLook.isNotch != currentLook.isNotch) cardKey.value = null
+            previousLook = currentLook
             val next = geo()
             if (geoState.value != next) {
                 geoState.value = next
@@ -140,7 +144,7 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
             val look = Prefs.look.value
             val screenWdp = wm.currentWindowMetrics.bounds.width() / d
             val nx = ((g.camX - screenWdp / 2f + look.x / 10f) * d).toInt()
-            val ny = (look.y / 10f * d).toInt()
+            val ny = if (look.isNotch) 0 else (look.y / 10f * d).toInt()
             val nw = (g.winW * d).toInt()
             val nh = (g.winH * d).toInt()
             val passThrough = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
@@ -182,7 +186,7 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
             flags = flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
             val screenWdp = wm.currentWindowMetrics.bounds.width() / d
             x = ((g.camX - screenWdp / 2f + look.x / 10f) * d).toInt()
-            y = ((g.top + g.h + look.y / 10f) * d).toInt()
+            y = ((g.top + g.h + (if (look.isNotch) 0f else look.y / 10f)) * d).toInt()
         }
         runCatching { wm.addView(c, lp) }.onSuccess { card = c }
     }

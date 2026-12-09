@@ -129,11 +129,18 @@ fun CapsuleOverlay(geo: Geo) = OverlayTheme {
     val displayedItems = items.ifEmpty { lastItems }
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Box(Modifier.padding(top = geo.top.dp)) {
+        // Decorative idle shell is never interactive: shown still tracks active items only.
+        if (look.isNotch && look.idleNotch && !hidden) {
+            Box(Modifier.width(notchWidth(geo, look)).height((geo.top + geo.h).dp)
+                .background(islandColor(look), islandShell(look, geo.h.dp)))
+        }
+        val origin = if (look.isNotch) androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+            else androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.5f)
+        Box(Modifier.padding(top = if (look.isNotch) 0.dp else geo.top.dp)) {
             AnimatedVisibility(
                 visible = items.isNotEmpty() && !hidden,
-                enter = fadeIn(tween(140)) + scaleIn(spring(dampingRatio = 0.6f, stiffness = 320f), initialScale = 0.4f),
-                exit = fadeOut(tween(160)) + scaleOut(tween(200), targetScale = 0.4f),
+                enter = fadeIn(tween(140)) + scaleIn(spring(dampingRatio = 0.6f, stiffness = 320f), initialScale = 0.4f, transformOrigin = origin),
+                exit = fadeOut(tween(160)) + scaleOut(tween(200), targetScale = 0.4f, transformOrigin = origin),
             ) {
                 Capsule(displayedItems, geo, look)
             }
@@ -212,17 +219,19 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
         OutlineTone.RED -> Color(0xFFE51C27)
     }, tween(380), label = "accent")
     val style = look.capsuleStyle
-    val shape = if (style == CapsuleStyle.PIXEL) RoundedCornerShape(h * 0.36f) else RoundedCornerShape(50)
-    val capsuleColor = if (style == CapsuleStyle.PIXEL) Color(0xFF171B22) else Color.Black
+    val shape = islandShell(look, h)
+    val capsuleColor = islandColor(look)
     val gap = geo.gap.dp
-    val side = minOf(wantedSide(e).value * look.w / 100f, geo.sideMax).dp
+    val notchInset = if (look.isNotch) geo.top.dp else 0.dp
+    val side = if (look.isNotch) geo.sideMax.dp else minOf(wantedSide(e).value * look.w / 100f, geo.sideMax).dp
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Bracket(n > 1 && !look.avoidStatusBar, left = true, h = h) { step(-1) }
+            Bracket(n > 1 && !look.avoidStatusBar && !look.isNotch, left = true, h = h) { step(-1) }
             Box(
                 Modifier
-                    .height(h)
+                    .height(h + notchInset)
+                    .then(if (look.isNotch) Modifier.width(notchWidth(geo, look)) else Modifier)
                     .clip(shape)
                     .background(capsuleColor)
                     .then(if (look.outline) Modifier.border(1.dp, accent, shape) else Modifier)
@@ -246,6 +255,7 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
             ) {
                 AnimatedContent(
                     e,
+                    modifier = Modifier.padding(top = notchInset),
                     contentKey = { it.key },
                     transitionSpec = {
                         (slideInHorizontally(spring(dampingRatio = 0.8f, stiffness = 500f)) { it * dir / 3 } + fadeIn(tween(220)))
@@ -266,7 +276,7 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
                     }
                 }
             }
-            Bracket(n > 1 && !look.avoidStatusBar, left = false, h = h) { step(1) }
+            Bracket(n > 1 && !look.avoidStatusBar && !look.isNotch, left = false, h = h) { step(1) }
         }
 
     }

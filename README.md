@@ -12,6 +12,7 @@ It's the Capsule Island from bitDroid, as a standalone app.
   Tap anything else to open its app.
 - Shows: music & videos, calls, timers, stopwatch, alarms, navigation, downloads, screen
   recording, charging, and Android 16 live updates.
+- Independent island shapes: classic pill, rounded rectangle, soft corners, boxy, and an iPhone 14-style top-attached notch. Optional idle notch; icon avoidance and independent player styles remain available.
 - Width, height, horizontal and vertical offset (−/+/reset), outline on/off, auto-flip, hide in
   landscape, and an on/off per kind.
 

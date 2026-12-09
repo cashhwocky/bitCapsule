@@ -56,6 +56,10 @@ object CapsuleState {
 enum class CapsuleStyle(val label: String) {
     ONE_UI("One UI"), NOTHING("Nothing"), PIXEL("Pixel"), MINIMAL("Minimal")
 }
+enum class IslandShape(val label: String) {
+    MATCH("Match capsule style"), PILL("Classic pill"), ROUNDED("Rounded rectangle"),
+    SOFT("Soft corners"), BOXY("Boxy"), NOTCH("iPhone 14-style notch")
+}
 enum class PlayerStyle(val label: String) {
     ONE_UI("One UI"), NOTHING("Nothing"), PIXEL("Pixel"), GLASS("Album glass")
 }
@@ -87,7 +91,11 @@ object Prefs {
         val mediaIndicator: MediaIndicator = MediaIndicator.AUTO,
         val artShape: ArtShape = ArtShape.AUTO,
         val outlineTone: OutlineTone = OutlineTone.APP,
-    )
+        val islandShape: IslandShape = IslandShape.MATCH,
+        val idleNotch: Boolean = true,
+    ) {
+        val isNotch: Boolean get() = islandShape == IslandShape.NOTCH
+    }
 
     val look = MutableStateFlow(Look())
     val shows = MutableStateFlow(Kind.entries.associateWith { true })
@@ -103,6 +111,8 @@ object Prefs {
             preferenceEnum(p.getString("mediaIndicator", null), MediaIndicator.AUTO),
             preferenceEnum(p.getString("artShape", null), ArtShape.AUTO),
             preferenceEnum(p.getString("outlineTone", null), OutlineTone.APP),
+            preferenceEnum(p.getString("islandShape", null), IslandShape.MATCH),
+            p.getBoolean("idleNotch", true),
         )
         shows.value = Kind.entries.associateWith { p.getBoolean("show_" + it.name, true) }
     }
@@ -116,6 +126,7 @@ object Prefs {
             .putString("capsuleStyle", l.capsuleStyle.name).putString("playerStyle", l.playerStyle.name)
             .putString("mediaIndicator", l.mediaIndicator.name).putString("artShape", l.artShape.name)
             .putString("outlineTone", l.outlineTone.name)
+            .putString("islandShape", l.islandShape.name).putBoolean("idleNotch", l.idleNotch)
             .putBoolean("avoidStatusBar", l.avoidStatusBar).apply()
     }
 
@@ -143,7 +154,7 @@ data class Geo(val camDp: Float, val h: Float, val top: Float, val gap: Float, v
             val top = (camCenterY - h / 2).coerceAtLeast(0f)
             val gap = camDp + (if (look.avoidStatusBar) 2f else 4f)
             val sideMax = if (look.avoidStatusBar) minOf(24f, SIDE_MAX * look.w / 100f) else SIDE_MAX * look.w / 100f
-            val winW = sideMax * 2 + gap + (if (look.avoidStatusBar) 0f else BRACKET * 2) + (if (look.avoidStatusBar) 4f else 6f) + 4f
+            val winW = sideMax * 2 + gap + (if (look.avoidStatusBar || look.isNotch) 0f else BRACKET * 2) + (if (look.avoidStatusBar) 4f else 6f) + 4f
             val winH = top + h + 4f
             val camX = cut?.exactCenterX()?.div(density) ?: (screenW / density / 2f)
             return Geo(camDp, h, top, gap, sideMax, winW, winH, camX)

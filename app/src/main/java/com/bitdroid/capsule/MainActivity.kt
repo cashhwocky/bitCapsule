@@ -153,6 +153,20 @@ private fun Home() {
                 StylePicker("Minimized capsule", look.capsuleStyle, CapsuleStyle.entries, { it.label }) {
                     Prefs.setLook(ctx, look.copy(capsuleStyle = it))
                 }
+                StylePicker("Island shape", look.islandShape, IslandShape.entries, { it.label }) {
+                    Prefs.setLook(ctx, look.copy(islandShape = it))
+                }
+                Box(Modifier.fillMaxWidth().height(64.dp).background(
+                    Color(0xFF596B80), RoundedCornerShape(12.dp)), contentAlignment =
+                    if (look.isNotch) Alignment.TopCenter else Alignment.Center) {
+                    Box(Modifier.width(132.dp).height(if (look.isNotch) 40.dp else 30.dp)
+                        .background(islandColor(look), islandShell(look, 30.dp)))
+                }
+                if (look.isNotch) {
+                    Toggle("Keep notch visible when idle", look.idleNotch) { Prefs.setLook(ctx, look.copy(idleNotch = it)) }
+                    Text("Attached to the top edge. Swipe to switch activities. Vertical offset is ignored; icon avoidance still applies.",
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 StylePicker("Expanded player", look.playerStyle, PlayerStyle.entries, { it.label }) {
                     Prefs.setLook(ctx, look.copy(playerStyle = it))
                 }
@@ -170,7 +184,8 @@ private fun Home() {
                 }
                 FilledTonalButton(onClick = {
                     Prefs.setLook(ctx, look.copy(capsuleStyle = CapsuleStyle.ONE_UI, playerStyle = PlayerStyle.ONE_UI,
-                        mediaIndicator = MediaIndicator.AUTO, artShape = ArtShape.AUTO, outlineTone = OutlineTone.APP, outline = false))
+                        mediaIndicator = MediaIndicator.AUTO, artShape = ArtShape.AUTO, outlineTone = OutlineTone.APP, outline = false,
+                        islandShape = IslandShape.MATCH, idleNotch = true))
                 }, modifier = Modifier.padding(top = 10.dp)) { Text("Reset appearance") }
             }
 
@@ -179,7 +194,7 @@ private fun Home() {
                 Stepper("Width", look.w, 50, 160, 5, "%", 75) { Prefs.setLook(ctx, look.copy(w = it)) }
                 Stepper("Height", look.h, 80, 140, 5, "%", 105) { Prefs.setLook(ctx, look.copy(h = it)) }
                 Stepper("Horizontal offset", look.x, -400, 400, 5, "dp10", 0) { Prefs.setLook(ctx, look.copy(x = it)) }
-                Stepper("Vertical offset", look.y, -300, 300, 5, "dp10", 0) { Prefs.setLook(ctx, look.copy(y = it)) }
+                if (!look.isNotch) Stepper("Vertical offset", look.y, -300, 300, 5, "dp10", 0) { Prefs.setLook(ctx, look.copy(y = it)) }
                 Toggle("Avoid status bar icons", look.avoidStatusBar) { Prefs.setLook(ctx, look.copy(avoidStatusBar = it)) }
                 Text("Keeps the capsule centered on the camera, using smaller activity indicators to reduce icon overlap. Very crowded status bars may still overlap.",
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
