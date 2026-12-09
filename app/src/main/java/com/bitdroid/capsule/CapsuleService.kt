@@ -1,6 +1,8 @@
 package com.bitdroid.capsule
 
 import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
+import android.os.PowerManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -51,6 +53,12 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
         saved.performAttach()
         saved.performRestore(null)
         registry.currentState = Lifecycle.State.CREATED
+        val screenEvents = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, screenEvents, Context.RECEIVER_NOT_EXPORTED)
+        else registerReceiver(screenReceiver, screenEvents)
     }
 
     override fun onServiceConnected() {
@@ -158,9 +166,35 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
 
     // the music card: its own window under the capsule, added when it opens, removed after it closes
     private var card: ComposeView? = null
-    private val cardState = androidx.compose.animation.core.MutableTransitionState(false)
+    private var cardState = androidx.compose.animation.core.MutableTransitionState(false)
+
+    private fun canOpenCard(): Boolean =
+        getSystemService(PowerManager::class.java).isInteractive &&
+            !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_SCREEN_OFF || intent.action == Intent.ACTION_SCREEN_ON) {
+                dismissCardImmediately()
+            }
+        }
+    }
+
+    // No exit animation on sleep: remove the old window and reset its transition before wake.
+    private fun dismissCardImmediately() {
+        cardKey.value = null
+        main.removeCallbacks(removeCard)
+        cardState.targetState = false
+        removeCard.run()
+        cardState = androidx.compose.animation.core.MutableTransitionState(false)
+        cardClosedAt = 0L
+    }
 
     private fun openCard() {
+        if (!canOpenCard()) {
+            dismissCardImmediately()
+            return
+        }
         main.removeCallbacks(removeCard)
         cardState.targetState = true
         if (card != null) return
@@ -171,7 +205,8 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
         val c = ComposeView(this).apply {
             setViewTreeLifecycleOwner(this@CapsuleService)
             setViewTreeSavedStateRegistryOwner(this@CapsuleService)
-            setContent { CardOverlay(cardState) }
+            val transition = cardState
+            setContent { CardOverlay(transition) }
             // a tap anywhere outside the card closes it
             setOnTouchListener { _, e ->
                 if (e.actionMasked == android.view.MotionEvent.ACTION_OUTSIDE && cardKey.value != null) {
@@ -212,6 +247,7 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
+        if ((cardKey.value != null || card != null) && !canOpenCard()) dismissCardImmediately()
         // shade pulled down or lock screen up: the focused window is a system one, so hide
         val active = runCatching { windows.firstOrNull { it.isActive } }.getOrNull()
         if (active != null) {
@@ -268,7 +304,8 @@ class CapsuleService : AccessibilityService(), LifecycleOwner, SavedStateRegistr
     override fun onDestroy() {
         running.value = false
         runCatching { unregisterReceiver(power) }
-        removeCard.run()
+        runCatching { unregisterReceiver(screenReceiver) }
+        dismissCardImmediately()
         view?.let { runCatching { getSystemService(WindowManager::class.java).removeView(it) } }
         view = null
         registry.currentState = Lifecycle.State.DESTROYED
