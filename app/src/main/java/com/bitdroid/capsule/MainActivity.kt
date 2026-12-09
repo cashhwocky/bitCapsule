@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -51,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -108,7 +110,22 @@ private fun Home() {
     val shows by Prefs.shows.collectAsState()
     var page by remember { mutableIntStateOf(0) }
     var advanced by remember { mutableStateOf(false) }
-    var showSetup by remember { mutableStateOf(false) }
+    val onboarding = remember { ctx.getSharedPreferences("onboarding", android.content.Context.MODE_PRIVATE) }
+    var setupComplete by rememberSaveable {
+        mutableStateOf(onboarding.getBoolean("complete", overlayOn && listenOn))
+    }
+    var showSetup by rememberSaveable { mutableStateOf(!setupComplete) }
+    if (showSetup) {
+        BackHandler(enabled = setupComplete) { showSetup = false }
+        SetupScreen(overlayOn, listenOn, setupComplete, onDone = {
+            if (overlayOn && listenOn) {
+                onboarding.edit().putBoolean("complete", true).apply()
+                setupComplete = true
+                showSetup = false
+            }
+        }, onBack = { showSetup = false })
+        return
+    }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(
@@ -118,7 +135,7 @@ private fun Home() {
             Spacer(Modifier.height(70.dp)) // room for the capsule itself up top
             Text("bitCapsule", fontSize = 34.sp, fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary)
-            Text("A live-activity capsule around your camera, on any ROM. No root.",
+            Text("Settings", fontSize = 18.sp, fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             Card {
@@ -128,29 +145,8 @@ private fun Home() {
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
-            if (overlayOn && listenOn) {
-                FilledTonalButton(onClick = { showSetup = !showSetup }, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (showSetup) "Hide permissions" else "✓ Enabled · Manage permissions")
-                }
-            }
-            if (!overlayOn || !listenOn || showSetup) Card {
-                Step(1, "Let it see what's playing", "Notification access: music, calls, timers, downloads, navigation.", listenOn) {
-                    ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                }
-                Spacer(Modifier.height(12.dp))
-                Step(2, "Turn on the capsule", "Accessibility › bitCapsule › On. It only draws the capsule; it doesn't read your screen.", overlayOn) {
-                    ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                }
-                if (!overlayOn || !listenOn) {
-                    Spacer(Modifier.height(12.dp))
-                    Text("Greyed out or \"Restricted setting\"? Android blocks these for apps installed from a file. " +
-                        "Open App info, tap ⋮ (top right) › Allow restricted settings, then try again.",
-                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FilledTonalButton(onClick = {
-                        ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            Uri.parse("package:" + ctx.packageName)))
-                    }, Modifier.padding(top = 6.dp)) { Text("Open App info") }
-                }
+            FilledTonalButton(onClick = { showSetup = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (overlayOn && listenOn) "✓ Enabled · Manage permissions" else "Finish permission setup")
             }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -261,6 +257,85 @@ private fun Home() {
 
             Text("Made by Alex Desrosier", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 24.dp))
+        }
+    }
+}
+
+/** Standalone onboarding / permission repair screen; no customization controls here. */
+@Composable
+private fun SetupScreen(overlayOn: Boolean, listenOn: Boolean, alreadyComplete: Boolean,
+                        onDone: () -> Unit, onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val look by Prefs.look.collectAsState()
+    val ready = overlayOn && listenOn
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Spacer(Modifier.height(42.dp))
+            Text(if (alreadyComplete) "Permissions" else "Welcome to bitCapsule", fontSize = 30.sp,
+                fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+            Text("Your camera, now a live activity island.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SetupPreview(look)
+            Text(if (ready) "You're ready to go!" else "Set up your capsule", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            Text("${(if (overlayOn) 1 else 0) + (if (listenOn) 1 else 0)} of 2 permissions enabled",
+                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Card {
+                Step(1, "Notification access", "Show music, calls, timers and other live activities.", listenOn) {
+                    ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                }
+                Spacer(Modifier.height(16.dp))
+                Step(2, "Accessibility", "Enable bitCapsule to draw the island above your apps.", overlayOn) {
+                    ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                }
+            }
+            if (!ready) {
+                Text("Can't enable a permission? Open App info, tap ⋮ and choose Allow restricted settings.",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FilledTonalButton(onClick = {
+                    ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName)))
+                }, modifier = Modifier.fillMaxWidth()) { Text("Open App info") }
+            }
+            if (overlayOn) {
+                FilledTonalButton(onClick = { demo(ctx) }, modifier = Modifier.fillMaxWidth()) { Text("Try the live capsule") }
+            }
+            Button(onClick = onDone, enabled = ready, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                Text(if (alreadyComplete) "Done" else "Get started")
+            }
+            if (alreadyComplete) FilledTonalButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Back to settings") }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+/** Local preview works even before accessibility and notification access are granted. */
+@Composable
+private fun SetupPreview(look: Prefs.Look) {
+    val shell = islandShell(look, 34.dp)
+    Box(Modifier.fillMaxWidth().height(174.dp).background(Color(0xFF344253), RoundedCornerShape(28.dp))) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 13.dp),
+            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("9:41", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            Text("▮▮▮  ▰", color = Color.White, fontSize = 12.sp)
+        }
+        Box(Modifier.align(Alignment.TopCenter).padding(top = if (look.isNotch) 0.dp else 8.dp)
+            .width(126.dp).height(if (look.isNotch) 42.dp else 34.dp)
+            .background(islandColor(look), shell), contentAlignment = Alignment.Center) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(22.dp).background(Color(0xFFB98067), RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) {
+                    Text("♪", color = Color.White, fontSize = 14.sp)
+                }
+                Box(Modifier.size(15.dp).background(Color(0xFF171A21), CircleShape))
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    listOf(7, 13, 18, 10).forEach { h ->
+                        Box(Modifier.width(3.dp).height(h.dp).background(Color(0xFFDDB29F), CircleShape))
+                    }
+                }
+            }
+        }
+        Column(Modifier.align(Alignment.Center).padding(top = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Live at a glance", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 19.sp)
+            Text("Music  ·  Calls  ·  Timers", color = Color(0xFFD4DCE7), fontSize = 12.sp)
         }
     }
 }
