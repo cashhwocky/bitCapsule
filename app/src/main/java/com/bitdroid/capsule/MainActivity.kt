@@ -38,6 +38,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -197,25 +202,7 @@ private fun Home() {
             if (page == 0) {
                 Text("Notch styles", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text("Choose what appears around your camera.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(IslandShape.PILL, IslandShape.RING, IslandShape.NOTCH).forEach { shape ->
-                        val selected = look.islandShape == shape || (shape == IslandShape.PILL && look.islandShape == IslandShape.MATCH)
-                        Column(Modifier.weight(1f).background(
-                            if (selected) Color(0xFF302641) else Color(0xFF1B1D2B), RoundedCornerShape(16.dp))
-                            .border(1.dp, if (selected) Color(0xFFF284C6) else Color.Transparent, RoundedCornerShape(16.dp))
-                            .clickable { Prefs.setLook(ctx, look.copy(islandShape = shape)) }.padding(8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.fillMaxWidth().height(54.dp).background(
-                                Brush.verticalGradient(listOf(Color(0xFF192644), Color(0xFF111622))),
-                                RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-                                if (shape == IslandShape.RING) RingPreview(Modifier.size(26.dp))
-                                else Box(Modifier.width(52.dp).height(20.dp).background(Color.Black, RoundedCornerShape(50)))
-                            }
-                            Text(if (shape == IslandShape.PILL) "Classic" else if (shape == IslandShape.NOTCH) "Notch" else "Ring",
-                                fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
-                        }
-                    }
-                }
+                NotchGallery(look) { Prefs.setLook(ctx, it) }
                 if (look.isRing) Card {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         RingPreview(Modifier.size(76.dp))
@@ -239,37 +226,9 @@ private fun Home() {
             }
 
             if (page == 0) Card {
-                Text("Choose a theme", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
-                Text("Sets the island and expanded player together. Customize them separately below.", fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                listOf(CapsuleStyle.IOS to PlayerStyle.IOS, CapsuleStyle.NOTHING to PlayerStyle.NOTHING,
-                    CapsuleStyle.ONE_UI to PlayerStyle.ONE_UI, CapsuleStyle.PIXEL to PlayerStyle.PIXEL).chunked(2).forEach { pair ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        pair.forEach { (capsule, player) ->
-                            FilterChip(selected = look.capsuleStyle == capsule && look.playerStyle == player,
-                                onClick = { Prefs.setLook(ctx, look.copy(capsuleStyle = capsule, playerStyle = player,
-                                    islandShape = IslandShape.MATCH, mediaIndicator = MediaIndicator.AUTO, artShape = ArtShape.AUTO,
-                                    outline = false)) }, label = { Text(capsule.label) }, modifier = Modifier.weight(1f))
-                        }
-                    }
-                }
-            }
-            if (page == 0) Card {
                 Text("Island appearance", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
                 Text("The small island around your camera.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                StylePicker("Minimized theme", look.capsuleStyle, CapsuleStyle.entries, { it.label }) {
-                    Prefs.setLook(ctx, look.copy(capsuleStyle = it))
-                }
-                StylePicker("Island shape", look.islandShape, IslandShape.entries, { it.label }) {
-                    Prefs.setLook(ctx, look.copy(islandShape = it))
-                }
-                Box(Modifier.fillMaxWidth().height(64.dp).background(
-                    Color(0xFF596B80), RoundedCornerShape(12.dp)), contentAlignment =
-                    if (look.isNotch) Alignment.TopCenter else Alignment.Center) {
-                    if (look.isRing) RingPreview(Modifier.size(30.dp))
-                    else Box(Modifier.width(132.dp).height(if (look.isNotch) 40.dp else 30.dp)
-                        .background(islandColor(look), islandShell(look, 30.dp)))
-                }
+                Text("Fine-tune the selected notch without changing your player.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (look.isNotch) {
                     Toggle("Keep notch visible when idle", look.idleNotch) { Prefs.setLook(ctx, look.copy(idleNotch = it)) }
                     Text("Attached to the top edge. Swipe to switch activities. Vertical offset is ignored; icon avoidance still applies.",
@@ -293,17 +252,13 @@ private fun Home() {
                 }
                 }
             }
-            if (page == 1) Card {
-                Text("Expanded player", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
-                Text("The larger media card that opens when you tap the island.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                StylePicker("Player theme", look.playerStyle, PlayerStyle.entries, { it.label }) {
-                    Prefs.setLook(ctx, look.copy(playerStyle = it))
-                }
-                FilledTonalButton(onClick = {
-                    Prefs.setLook(ctx, look.copy(capsuleStyle = CapsuleStyle.ONE_UI, playerStyle = PlayerStyle.ONE_UI,
-                        mediaIndicator = MediaIndicator.AUTO, artShape = ArtShape.AUTO, outlineTone = OutlineTone.APP, outline = false,
-                        islandShape = IslandShape.MATCH, idleNotch = true, ringDiameter = 26))
-                }, modifier = Modifier.padding(top = 10.dp)) { Text("Reset appearance") }
+            if (page == 1) {
+                Text("Expanded players", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Swipe sideways to choose a player independently of the notch.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                PlayerGallery(look.playerStyle) { Prefs.setLook(ctx, look.copy(playerStyle = it)) }
+                Text("Selected player · " + look.playerStyle.label, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SamplePlayer(look.playerStyle) }
+                FilledTonalButton(onClick = { Prefs.setLook(ctx, look.copy(playerStyle = PlayerStyle.ONE_UI)) }) { Text("Reset player") }
             }
 
             if (page == 2) Card {
@@ -604,6 +559,84 @@ private fun <T> StylePicker(title: String, selected: T, options: List<T>, label:
                     DropdownMenuItem(text = { Text(label(option) + if (option == selected) "  ✓" else "") },
                         onClick = { open = false; set(option) })
                 }
+            }
+        }
+    }
+}
+
+private data class NotchChoice(val label: String, val style: CapsuleStyle, val shape: IslandShape)
+private val notchChoices = CapsuleStyle.entries.map { NotchChoice(it.label, it, IslandShape.MATCH) } +
+    IslandShape.entries.filter { it != IslandShape.MATCH }.map { NotchChoice(it.label, CapsuleStyle.IOS, it) }
+
+@Composable
+private fun SampleMedia(): CapsuleItem = remember {
+    val bmp = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bmp)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    paint.shader = android.graphics.LinearGradient(0f, 0f, 96f, 96f,
+        intArrayOf(0xFF252744.toInt(), 0xFFD76CA7.toInt(), 0xFF534FA3.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
+    canvas.drawRect(0f, 0f, 96f, 96f, paint)
+    paint.shader = null
+    paint.color = 0xFFFFD4B3.toInt()
+    canvas.drawCircle(63f, 30f, 15f, paint)
+    paint.color = 0xFF211D39.toInt()
+    val path = android.graphics.Path().apply { moveTo(0f, 76f); lineTo(33f, 42f); lineTo(65f, 79f); lineTo(82f, 61f); lineTo(96f, 80f); lineTo(96f, 96f); lineTo(0f, 96f); close() }
+    canvas.drawPath(path, paint)
+    CapsuleItem("gallery_sample", Kind.MEDIA, "", "Music", bmp, "Velvet skies", "Luma", progress = 42, playing = false, tint = 0xFFF284C6.toInt())
+}
+
+private fun Modifier.previewFit(scale: Float) = this.layout { measurable, constraints ->
+    val p = measurable.measure(Constraints())
+    val w = (p.width * scale).toInt().coerceAtLeast(1).coerceIn(constraints.minWidth, constraints.maxWidth)
+    val h = (p.height * scale).toInt().coerceAtLeast(1).coerceIn(constraints.minHeight, constraints.maxHeight)
+    layout(w, h) { p.placeWithLayer((w-p.width)/2, (h-p.height)/2) { scaleX = scale; scaleY = scale } }
+}
+
+@Composable
+private fun NotchGallery(look: Prefs.Look, select: (Prefs.Look) -> Unit) {
+    val sample = SampleMedia()
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        notchChoices.forEach { choice ->
+            val selected = look.islandShape == choice.shape && (choice.shape != IslandShape.MATCH || look.capsuleStyle == choice.style)
+            val preset = if (selected) look else look.copy(capsuleStyle = choice.style, islandShape = choice.shape, mediaIndicator = MediaIndicator.AUTO, artShape = ArtShape.AUTO, outline = false)
+            val shape = RoundedCornerShape(18.dp)
+            Column(Modifier.width(148.dp).clip(shape).background(if (selected) Color(0xFF302641) else Color(0xFF1B1D2B))
+                .border(1.dp, if (selected) Color(0xFFF284C6) else Color.Transparent, shape)
+                .clickable { select(preset) }.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.fillMaxWidth().height(78.dp).clip(RoundedCornerShape(12.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF263450), Color(0xFF111622)))), contentAlignment = Alignment.TopCenter) {
+                    Box(Modifier.previewFit(0.66f)) { LiveNotchPreview(preset, sample) }
+                    Box(Modifier.matchParentSize().clickable { select(preset) })
+                }
+                Text(choice.label, fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(top = 10.dp, bottom = 3.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SamplePlayer(style: PlayerStyle) {
+    val sample = SampleMedia()
+    SamsungPlayer(art = sample.icon?.asImageBitmap(), title = sample.title, artist = sample.text, playing = false,
+        positionMs = 84000L, durationMs = 200000L, accent = Color(0xFFF284C6), deviceName = "This phone",
+        liked = false, likeSupported = true, onSeek = {}, onPrev = {}, onToggle = {}, onNext = {}, onLike = {},
+        onOutput = {}, onOpen = {}, style = style)
+}
+
+@Composable
+private fun PlayerGallery(selected: PlayerStyle, select: (PlayerStyle) -> Unit) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        PlayerStyle.entries.forEach { style ->
+            val shape = RoundedCornerShape(18.dp)
+            Column(Modifier.width(170.dp).clip(shape).background(if (style == selected) Color(0xFF302641) else Color(0xFF1B1D2B))
+                .border(1.dp, if (style == selected) Color(0xFFF284C6) else Color.Transparent, shape)
+                .clickable { select(style) }.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.fillMaxWidth().height(174.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF111622)), contentAlignment = Alignment.Center) {
+                    val scale = (148f / samsungCardWidth().value).coerceAtMost(0.46f)
+                    Box(Modifier.previewFit(scale)) { SamplePlayer(style) }
+                    Box(Modifier.matchParentSize().clickable { select(style) })
+                }
+                Text(style.label, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp, bottom = 3.dp))
             }
         }
     }

@@ -58,10 +58,10 @@ enum class CapsuleStyle(val label: String) {
 }
 enum class IslandShape(val label: String) {
     MATCH("Match capsule style"), PILL("Classic pill"), ROUNDED("Rounded rectangle"),
-    SOFT("Soft corners"), BOXY("Boxy"), NOTCH("iPhone 14-style notch"), RING("Ring")
+    SOFT("Soft corners"), BOXY("Boxy"), NOTCH("iPhone 14"), RING("Ring"), SPLIT("Twin"), OUTLINE("Outline"), COMPACT("Compact")
 }
 enum class PlayerStyle(val label: String) {
-    ONE_UI("One UI"), NOTHING("Nothing"), PIXEL("Pixel"), GLASS("Album glass"), IOS("iOS")
+    ONE_UI("One UI"), NOTHING("Nothing"), PIXEL("Pixel"), GLASS("Album glass"), IOS("iOS"), VINYL("Vinyl"), POSTER("Poster"), DECK("Deck"), STRIP("Strip")
 }
 enum class MediaIndicator(val label: String) {
     AUTO("Match capsule style"), TITLE("Song title"), BARS("Equalizer bars"), DOTS("Dot matrix"), PLAYBACK("Play / pause")
@@ -165,7 +165,7 @@ data class Geo(val camDp: Float, val h: Float, val top: Float, val gap: Float, v
             val h = (camDp + 6f).coerceIn(28f, 36f) * look.h / 100f
             val top = (camCenterY - h / 2).coerceAtLeast(0f)
             val gap = camDp + (if (look.avoidStatusBar) 2f else 4f)
-            val sideMax = if (look.avoidStatusBar) minOf(24f, SIDE_MAX * look.w / 100f) else SIDE_MAX * look.w / 100f
+            val sideMax = if (look.islandShape == IslandShape.COMPACT) minOf(22f, SIDE_MAX * look.w / 100f) else if (look.islandShape == IslandShape.SPLIT) minOf(34f, SIDE_MAX * look.w / 100f) else if (look.avoidStatusBar) minOf(24f, SIDE_MAX * look.w / 100f) else SIDE_MAX * look.w / 100f
             val winW = sideMax * 2 + gap + (if (look.avoidStatusBar || look.isNotch) 0f else BRACKET * 2) + (if (look.avoidStatusBar) 4f else 6f) + 4f
             val winH = top + h + 4f
             val camX = cut?.exactCenterX()?.div(density) ?: (screenW / density / 2f)

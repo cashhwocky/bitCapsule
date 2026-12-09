@@ -139,6 +139,11 @@ fun SamsungPlayer(
             onSeek, onPrev, onToggle, onNext, onOutput, onOpen, onTouch, liked, likeSupported, onLike)
         return
     }
+    if (style in listOf(PlayerStyle.VINYL, PlayerStyle.POSTER, PlayerStyle.DECK, PlayerStyle.STRIP)) {
+        AlternatePlayer(style, art, title, artist, playing, positionMs, durationMs, accent, deviceName,
+            liked, likeSupported, onSeek, onPrev, onToggle, onNext, onLike, onOutput, onOpen, onTouch)
+        return
+    }
     if (style != PlayerStyle.ONE_UI) {
         NothingPlayer(art, title, artist, playing, positionMs, durationMs, deviceName,
             liked, likeSupported, onSeek, onPrev, onToggle, onNext, onLike, onOutput, onOpen, onTouch, style, accent)

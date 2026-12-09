@@ -188,20 +188,20 @@ fun CardOverlay(state: androidx.compose.animation.core.MutableTransitionState<Bo
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
+private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look, preview: Boolean = false) {
     val h = geo.h.dp
     if (all.isEmpty()) return
     val ctx = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val cardKey by CapsuleService.cardKey.collectAsState()
-    val expanded = cardKey != null
+    val expanded = !preview && cardKey != null
 
     var idx by remember { mutableIntStateOf(0) }
     var dir by remember { mutableIntStateOf(1) }
     val n = all.size
     val e = all[idx.mod(n)]
     fun step(by: Int) {
-        if (n < 2) return
+        if (preview || n < 2) return
         dir = by
         idx = (idx + by).mod(n)
         CapsuleService.cardKey.value = null
@@ -210,7 +210,7 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
     // the newest/most important one comes to the front when it shows up
     LaunchedEffect(all.firstOrNull()?.key) { idx = 0 }
     LaunchedEffect(n, idx, look.autoFlip, expanded) {
-        if (n > 1 && look.autoFlip && !expanded) { delay(6000); dir = 1; idx = (idx + 1).mod(n) }
+        if (!preview && n > 1 && look.autoFlip && !expanded) { delay(6000); dir = 1; idx = (idx + 1).mod(n) }
     }
 
     val itemAccent = accentOf(e)
@@ -227,12 +227,14 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
         }
         CameraRing(e, h, geo.winW.dp, ringColor, Modifier.capsuleGestures(
             onTap = {
+                if (preview) return@capsuleGestures
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 val justClosed = System.currentTimeMillis() - CapsuleService.cardClosedAt < 350
                 if (CapsuleService.cardKey.value != null) CapsuleService.cardKey.value = null
                 else if (!justClosed) CapsuleService.cardKey.value = e.key
             },
             onLong = {
+                if (preview) return@capsuleGestures
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 if (e.kind == Kind.MEDIA) togglePlay(e) else open(ctx, e)
             },
@@ -255,10 +257,11 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
                     .height(h + notchInset)
                     .then(if (look.isNotch) Modifier.width(notchWidth(geo, look)) else Modifier)
                     .clip(shape)
-                    .background(capsuleColor)
-                    .then(if (look.outline) Modifier.border(1.dp, accent, shape) else Modifier)
+                    .background(if (look.islandShape == IslandShape.SPLIT) Color.Transparent else capsuleColor)
+                    .then(if (look.islandShape == IslandShape.OUTLINE || (look.outline && look.islandShape != IslandShape.SPLIT)) Modifier.border(if (look.islandShape == IslandShape.OUTLINE) 1.5.dp else 1.dp, accent, shape) else Modifier)
                     .capsuleGestures(
                         onTap = {
+                            if (preview) return@capsuleGestures
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             // one tap: the card drops out (music player, or the download/timer/call card)
                             // the card's "tap outside" may have just closed it: don't reopen
@@ -267,6 +270,7 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
                             else if (!justClosed) CapsuleService.cardKey.value = e.key
                         },
                         onLong = {
+                            if (preview) return@capsuleGestures
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             if (e.kind == Kind.MEDIA) togglePlay(e) else open(ctx, e)
                         },
@@ -286,13 +290,15 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
                     label = "capsule",
                 ) { ev ->
                     Row(Modifier.padding(horizontal = if (look.avoidStatusBar) 2.dp else 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.width(side), contentAlignment = if (look.avoidStatusBar) Alignment.Center else Alignment.CenterStart) {
-                            Tile(ev, if (look.avoidStatusBar) { if (ev.kind == Kind.MEDIA) h - 4.dp else minOf(h - 6.dp, 20.dp) } else h - 6.dp, accentOf(ev), style == CapsuleStyle.NOTHING || style == CapsuleStyle.MINIMAL, look.avoidStatusBar, side, look.artShape, style)
+                        val compact = look.avoidStatusBar || look.islandShape == IslandShape.COMPACT || look.islandShape == IslandShape.SPLIT
+                        val split = look.islandShape == IslandShape.SPLIT
+                        Box(Modifier.width(side).then(if (split) Modifier.height(h).background(capsuleColor, CircleShape) else Modifier), contentAlignment = if (compact) Alignment.Center else Alignment.CenterStart) {
+                            Tile(ev, if (compact) { if (ev.kind == Kind.MEDIA) h - 4.dp else minOf(h - 6.dp, 20.dp) } else h - 6.dp, accentOf(ev), style == CapsuleStyle.NOTHING || style == CapsuleStyle.MINIMAL, compact, side, look.artShape, style)
                         }
                         Spacer(Modifier.width(gap))
-                        Box(Modifier.width(side).padding(end = if (look.avoidStatusBar) 2.dp else 6.dp), contentAlignment = Alignment.CenterEnd) {
+                        Box(Modifier.width(side).then(if (split) Modifier.height(h).background(capsuleColor, CircleShape) else Modifier).padding(end = if (compact) 0.dp else 6.dp), contentAlignment = if (compact) Alignment.Center else Alignment.CenterEnd) {
                             if (ev.kind == Kind.MEDIA) MediaIndicatorView(ev, look, side)
-                            else if (look.avoidStatusBar) CompactIndicator(ev, style == CapsuleStyle.NOTHING)
+                            else if (compact) CompactIndicator(ev, style == CapsuleStyle.NOTHING)
                             else RightSide(ev, accentOf(ev), style == CapsuleStyle.NOTHING)
                         }
                     }
@@ -301,6 +307,22 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
             Bracket(n > 1 && !look.avoidStatusBar && !look.isNotch, left = false, h = h) { step(1) }
         }
 
+    }
+}
+
+/** Preview draws the same capsule as the service with a sample camera and media. */
+@Composable
+internal fun LiveNotchPreview(look: Prefs.Look, sample: CapsuleItem) {
+    val density = LocalDensity.current.density
+    val cut = Rect((100 * density).toInt(), (8 * density).toInt(), (122 * density).toInt(), (30 * density).toInt())
+    val geo = Geo.of(cut, density, (222 * density).toInt(), look)
+    Box(Modifier.width(geo.winW.dp).height(geo.winH.dp), contentAlignment = if (look.isRing) Alignment.Center else Alignment.TopCenter) {
+        Box(Modifier.padding(top = if (look.isRing || look.isNotch) 0.dp else geo.top.dp)) {
+            Capsule(listOf(sample), geo, look, preview = true)
+        }
+        if (look.isRing || look.islandShape == IslandShape.SPLIT) {
+            Box(Modifier.align(Alignment.TopCenter).padding(top = if (look.isRing) ((geo.winH - 18f) / 2f).dp else (geo.top + (geo.h - 18f) / 2f).dp).size(18.dp).background(Color.Black, CircleShape))
+        }
     }
 }
 
