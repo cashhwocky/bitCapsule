@@ -118,6 +118,13 @@ private fun Home() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             Card {
+                Text("Quick settings", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                Toggle("Avoid status bar icons", look.avoidStatusBar) { Prefs.setLook(ctx, look.copy(avoidStatusBar = it)) }
+                Text("On: compact indicators to reduce overlap. Off: full-size capsule (default). Crowded status bars may still overlap.",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+
+            Card {
                 Step(1, "Let it see what's playing", "Notification access: music, calls, timers, downloads, navigation.", listenOn) {
                     ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                 }
@@ -195,9 +202,6 @@ private fun Home() {
                 Stepper("Height", look.h, 80, 140, 5, "%", 105) { Prefs.setLook(ctx, look.copy(h = it)) }
                 Stepper("Horizontal offset", look.x, -400, 400, 5, "dp10", 0) { Prefs.setLook(ctx, look.copy(x = it)) }
                 if (!look.isNotch) Stepper("Vertical offset", look.y, -300, 300, 5, "dp10", 0) { Prefs.setLook(ctx, look.copy(y = it)) }
-                Toggle("Avoid status bar icons", look.avoidStatusBar) { Prefs.setLook(ctx, look.copy(avoidStatusBar = it)) }
-                Text("Keeps the capsule centered on the camera, using smaller activity indicators to reduce icon overlap. Very crowded status bars may still overlap.",
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Toggle("Flip between activities by itself", look.autoFlip) { Prefs.setLook(ctx, look.copy(autoFlip = it)) }
                 Toggle("Hide in landscape", look.hideInLandscape) { Prefs.setLook(ctx, look.copy(hideInLandscape = it)) }
             }
