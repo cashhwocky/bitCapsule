@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Transparent indicator cutouts let Android supply both themed colors. -->
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M39,40 H69 A14,14 0,0 1,69 68 H39 A14,14 0,0 1,39 40 Z
+            M36,48 H42 Q46,48 46,52 V56 Q46,60 42,60 H36 Q32,60 32,56 V52 Q32,48 36,48 Z
+            M54,50 A4,4 0,1 1,54 58 A4,4 0,1 1,54 50 Z
+            M64,51 H66 V57 H64 Z M69,48 H71 V60 H69 Z M74,52 H76 V56 H74 Z"/>
+</vector>
