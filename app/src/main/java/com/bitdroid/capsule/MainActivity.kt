@@ -276,7 +276,7 @@ private fun Home() {
                     Stepper("Width", look.w, 50, 160, 5, "%", 75) { Prefs.setLook(ctx, look.copy(w = it)) }
                     Stepper("Height", look.h, 80, 140, 5, "%", 105) { Prefs.setLook(ctx, look.copy(h = it)) }
                 } else {
-                    Text("Ring size is independent of the capsule and the status-bar cutout.", fontSize = 13.sp)
+                    Text("Diameter sets the ring size. Thickness grows outward without covering the camera.", fontSize = 13.sp)
                     Stepper("Ring diameter", look.ringDiameter, 18, 36, 1, " dp", 35) { Prefs.setLook(ctx, look.copy(ringDiameter = it)) }
                     Stepper("Ring thickness", look.ringThickness, 10, 50, 1, "dp10", 17) { Prefs.setLook(ctx, look.copy(ringThickness = it)) }
                 }

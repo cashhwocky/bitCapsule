@@ -93,11 +93,15 @@ object Prefs {
         val outlineTone: OutlineTone = OutlineTone.APP,
         val islandShape: IslandShape = IslandShape.MATCH,
         val idleNotch: Boolean = true,
-        val ringDiameter: Int = 35, // outer visual diameter in dp, independent of the OEM safe-inset bounds
+        val ringDiameter: Int = 35, // outer diameter at the default 1.7 dp stroke
         val ringThickness: Int = 17, // tenths of a dp
     ) {
         val isNotch: Boolean get() = islandShape == IslandShape.NOTCH
         val isRing: Boolean get() = islandShape == IslandShape.RING
+        val ringStrokeDp: Float get() = ringThickness.coerceIn(10, 50) / 10f
+        // Keep the original camera clearance, regardless of stroke thickness.
+        val ringInnerDp: Float get() = ringDiameter.coerceIn(18, 36) - 2f * 1.7f
+        val ringOuterDp: Float get() = ringInnerDp + 2f * ringStrokeDp
     }
 
     val look = MutableStateFlow(Look())
@@ -158,9 +162,10 @@ data class Geo(val camDp: Float, val h: Float, val top: Float, val gap: Float, v
             if (look.isRing) {
                 // Android's DisplayCutout rectangle can include the entire reserved status-bar
                 // region. Use its center, not its width/height, for the optical ring.
-                val diameter = look.ringDiameter.coerceIn(18, 36).toFloat()
-                val touchDiameter = maxOf(36f, diameter)
-                val top = (camCenterY - diameter / 2f).coerceAtLeast(0f)
+                val diameter = look.ringOuterDp
+                // Include a small anti-aliasing margin and resize around the same center.
+                val touchDiameter = maxOf(36f, diameter + 2f)
+                val top = camCenterY - diameter / 2f
                 val camX = cut?.exactCenterX()?.div(density) ?: (screenW / density / 2f)
                 return Geo(camDp, diameter, top, camDp, 0f, touchDiameter, touchDiameter, camX)
             }

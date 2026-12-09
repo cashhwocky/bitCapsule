@@ -225,7 +225,7 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look, preview:
             OutlineTone.WHITE -> Color.White
             OutlineTone.RED -> Color(0xFFE51C27)
         }
-        CameraRing(e, h, geo.winW.dp, (look.ringThickness.coerceIn(10, 50) / 10f).dp, ringColor, Modifier.capsuleGestures(
+        CameraRing(e, h, geo.winW.dp, look.ringStrokeDp.dp, ringColor, Modifier.capsuleGestures(
             onTap = {
                 if (preview) return@capsuleGestures
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -349,6 +349,7 @@ private fun CameraRing(e: CapsuleItem, diameter: Dp, touchDiameter: Dp, thicknes
     val progress by androidx.compose.animation.core.animateFloatAsState(target, tween(220), label = "ring progress")
     Canvas(Modifier.size(touchDiameter).then(gesture)) {
         val stroke = thickness.toPx()
+        // Geo.h is the thickness-adjusted outer diameter. The inner edge remains fixed.
         val radius = (diameter.toPx().coerceAtMost(size.minDimension) - stroke) / 2f
         val top = Offset(center.x - radius, center.y - radius)
         val bounds = Size(radius * 2, radius * 2)
