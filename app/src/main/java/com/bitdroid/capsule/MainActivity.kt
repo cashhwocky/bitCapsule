@@ -198,7 +198,7 @@ private fun Home() {
                 Text("Notch styles", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text("Choose what appears around your camera.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(IslandShape.PILL, IslandShape.CUTE, IslandShape.NOTCH).forEach { shape ->
+                    listOf(IslandShape.PILL, IslandShape.RING, IslandShape.NOTCH).forEach { shape ->
                         val selected = look.islandShape == shape || (shape == IslandShape.PILL && look.islandShape == IslandShape.MATCH)
                         Column(Modifier.weight(1f).background(
                             if (selected) Color(0xFF302641) else Color(0xFF1B1D2B), RoundedCornerShape(16.dp))
@@ -208,19 +208,19 @@ private fun Home() {
                             Box(Modifier.fillMaxWidth().height(54.dp).background(
                                 Brush.verticalGradient(listOf(Color(0xFF192644), Color(0xFF111622))),
                                 RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-                                if (shape == IslandShape.CUTE) RingPreview(Modifier.size(26.dp))
+                                if (shape == IslandShape.RING) RingPreview(Modifier.size(26.dp))
                                 else Box(Modifier.width(52.dp).height(20.dp).background(Color.Black, RoundedCornerShape(50)))
                             }
-                            Text(if (shape == IslandShape.PILL) "Classic" else if (shape == IslandShape.NOTCH) "Notch" else "Cute",
+                            Text(if (shape == IslandShape.PILL) "Classic" else if (shape == IslandShape.NOTCH) "Notch" else "Ring",
                                 fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
                         }
                     }
                 }
-                if (look.isCute) Card {
+                if (look.isRing) Card {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         RingPreview(Modifier.size(76.dp))
                         Column(Modifier.padding(start = 14.dp)) {
-                            Text("Cute", fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                            Text("Ring", fontSize = 21.sp, fontWeight = FontWeight.Bold)
                             Text("Just your camera, wrapped in a tiny playback progress ring.",
                                 fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -266,7 +266,7 @@ private fun Home() {
                 Box(Modifier.fillMaxWidth().height(64.dp).background(
                     Color(0xFF596B80), RoundedCornerShape(12.dp)), contentAlignment =
                     if (look.isNotch) Alignment.TopCenter else Alignment.Center) {
-                    if (look.isCute) RingPreview(Modifier.size(30.dp))
+                    if (look.isRing) RingPreview(Modifier.size(30.dp))
                     else Box(Modifier.width(132.dp).height(if (look.isNotch) 40.dp else 30.dp)
                         .background(islandColor(look), islandShell(look, 30.dp)))
                 }
@@ -317,10 +317,10 @@ private fun Home() {
             }
             if (page == 3) Card {
                 Text("Size & position", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
-                if (!look.isCute) {
+                if (!look.isRing) {
                     Stepper("Width", look.w, 50, 160, 5, "%", 75) { Prefs.setLook(ctx, look.copy(w = it)) }
                     Stepper("Height", look.h, 80, 140, 5, "%", 105) { Prefs.setLook(ctx, look.copy(h = it)) }
-                } else Text("Cute fits the actual camera cutout automatically.", fontSize = 13.sp)
+                } else Text("Ring fits the actual camera cutout automatically.", fontSize = 13.sp)
                 Stepper("Horizontal offset", look.x, -400, 400, 5, "dp10", 0) { Prefs.setLook(ctx, look.copy(x = it)) }
                 if (!look.isNotch) Stepper("Vertical offset", look.y, -300, 300, 5, "dp10", 0) { Prefs.setLook(ctx, look.copy(y = it)) }
             }
@@ -479,7 +479,7 @@ private fun SetupPreview(look: Prefs.Look) {
             Text("9:41", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
             Text("▮▮▮  ▰", color = Color.White, fontSize = 12.sp)
         }
-        if (look.isCute) RingPreview(Modifier.align(Alignment.TopCenter).padding(top = 8.dp).size(30.dp))
+        if (look.isRing) RingPreview(Modifier.align(Alignment.TopCenter).padding(top = 8.dp).size(30.dp))
         else Box(Modifier.align(Alignment.TopCenter).padding(top = if (look.isNotch) 0.dp else 8.dp)
             .width(126.dp).height(if (look.isNotch) 42.dp else 34.dp)
             .background(islandColor(look), shell), contentAlignment = Alignment.Center) {
@@ -519,8 +519,8 @@ private fun RingPreview(modifier: Modifier) {
 private fun demo(ctx: android.content.Context) {
     val now = System.currentTimeMillis()
     val icon = runCatching { CapsuleListener.toBitmap(ctx.packageManager.getApplicationIcon(ctx.packageName)) }.getOrNull()
-    CapsuleState.demo.value = if (Prefs.look.value.isCute) listOf(
-        CapsuleItem("demo_cute", Kind.PROGRESS, "", "bitCapsule", null, "Cute preview", progress = 42,
+    CapsuleState.demo.value = if (Prefs.look.value.isRing) listOf(
+        CapsuleItem("demo_ring", Kind.PROGRESS, "", "bitCapsule", null, "Ring preview", progress = 42,
             tint = 0xFFF284C6.toInt(), priority = 100)
     ) else listOf(
         CapsuleItem("demo_timer", Kind.TIMER, "", "Timer", null, "Timer",

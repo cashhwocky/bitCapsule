@@ -58,7 +58,7 @@ enum class CapsuleStyle(val label: String) {
 }
 enum class IslandShape(val label: String) {
     MATCH("Match capsule style"), PILL("Classic pill"), ROUNDED("Rounded rectangle"),
-    SOFT("Soft corners"), BOXY("Boxy"), NOTCH("iPhone 14-style notch"), CUTE("Cute")
+    SOFT("Soft corners"), BOXY("Boxy"), NOTCH("iPhone 14-style notch"), RING("Ring")
 }
 enum class PlayerStyle(val label: String) {
     ONE_UI("One UI"), NOTHING("Nothing"), PIXEL("Pixel"), GLASS("Album glass"), IOS("iOS")
@@ -95,7 +95,7 @@ object Prefs {
         val idleNotch: Boolean = true,
     ) {
         val isNotch: Boolean get() = islandShape == IslandShape.NOTCH
-        val isCute: Boolean get() = islandShape == IslandShape.CUTE
+        val isRing: Boolean get() = islandShape == IslandShape.RING
     }
 
     val look = MutableStateFlow(Look())
@@ -112,7 +112,7 @@ object Prefs {
             preferenceEnum(p.getString("mediaIndicator", null), MediaIndicator.AUTO),
             preferenceEnum(p.getString("artShape", null), ArtShape.AUTO),
             preferenceEnum(p.getString("outlineTone", null), OutlineTone.APP),
-            preferenceEnum(p.getString("islandShape", null), IslandShape.MATCH),
+            preferenceEnum(p.getString("islandShape", null)?.let { if (it == "CUTE") "RING" else it }, IslandShape.MATCH),
             p.getBoolean("idleNotch", true),
         )
         shows.value = Kind.entries.associateWith { p.getBoolean("show_" + it.name, true) }
@@ -151,8 +151,8 @@ data class Geo(val camDp: Float, val h: Float, val top: Float, val gap: Float, v
         fun of(cut: android.graphics.Rect?, density: Float, screenW: Int, look: Prefs.Look): Geo {
             val camDp = (cut?.let { minOf(it.width(), it.height()) }?.div(density)) ?: 26f
             val camCenterY = cut?.exactCenterY()?.div(density) ?: (12f + camDp / 2)
-            if (look.isCute) {
-                val diameter = camDp + 8f
+            if (look.isRing) {
+                val diameter = (cut?.let { maxOf(it.width(), it.height()) / density } ?: camDp) + 8f
                 val top = (camCenterY - diameter / 2f).coerceAtLeast(0f)
                 val camX = cut?.exactCenterX()?.div(density) ?: (screenW / density / 2f)
                 return Geo(camDp, diameter, top, camDp, 0f, diameter, top + diameter, camX)

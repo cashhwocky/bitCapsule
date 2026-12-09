@@ -137,7 +137,7 @@ fun CapsuleOverlay(geo: Geo) = OverlayTheme {
         }
         val origin = if (look.isNotch) androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
             else androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.5f)
-        Box(Modifier.padding(top = if (look.isNotch || look.isCute) 0.dp else geo.top.dp)) {
+        Box(Modifier.padding(top = if (look.isNotch || look.isRing) 0.dp else geo.top.dp)) {
             AnimatedVisibility(
                 visible = items.isNotEmpty() && !hidden,
                 enter = fadeIn(tween(140)) + scaleIn(spring(dampingRatio = 0.6f, stiffness = 320f), initialScale = 0.4f, transformOrigin = origin),
@@ -219,13 +219,13 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
         OutlineTone.WHITE -> Color.White
         OutlineTone.RED -> Color(0xFFE51C27)
     }, tween(380), label = "accent")
-    if (look.isCute) {
+    if (look.isRing) {
         val ringColor = when (look.outlineTone) {
             OutlineTone.APP -> if (e.icon != null || e.tint != 0) itemAccent else Color(0xFFF284C6)
             OutlineTone.WHITE -> Color.White
             OutlineTone.RED -> Color(0xFFE51C27)
         }
-        CuteRing(e, h, ringColor, Modifier.capsuleGestures(
+        CameraRing(e, h, ringColor, Modifier.capsuleGestures(
             onTap = {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 val justClosed = System.currentTimeMillis() - CapsuleService.cardClosedAt < 350
@@ -306,7 +306,7 @@ private fun Capsule(all: List<CapsuleItem>, geo: Geo, look: Prefs.Look) {
 
 /** Only the arc is painted. The actual camera and all surrounding pixels remain transparent. */
 @Composable
-private fun CuteRing(e: CapsuleItem, diameter: Dp, accent: Color, gesture: Modifier) {
+private fun CameraRing(e: CapsuleItem, diameter: Dp, accent: Color, gesture: Modifier) {
     var fraction by remember(e.key, e.media) { mutableStateOf(if (e.progress >= 0) e.progress / 100f else -1f) }
     LaunchedEffect(e.key, e.media, e.progress, e.playing) {
         while (true) {
